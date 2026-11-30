@@ -1,0 +1,84 @@
+.guide {
+    padding-block: 64px;
+    scroll-margin-top: 24px;
+    border-top: 1px solid var(--line);
+}
+.heading {
+    display: flex;
+    gap: 20px;
+    align-items: baseline;
+    margin-bottom: 28px;
+}
+.number {
+    font: 13px monospace;
+    color: var(--accent);
+}
+.heading h2 {
+    font:
+        38px Georgia,
+        serif;
+    margin: 0 0 12px;
+    letter-spacing: -1px;
+}
+.heading p {
+    max-width: 650px;
+    line-height: 1.7;
+    margin: 0;
+    color: #59615a;
+}
+.figure {
+    margin: 0;
+}
+.figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.figure a {
+    display: block;
+    border-radius: 12px;
+}
+.figure figcaption {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #59615a;
+    line-height: 1.6;
+}
+.steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    padding-left: 22px;
+    margin: 32px 0 0;
+}
+.steps li {
+    padding-left: 6px;
+}
+.steps li::marker {
+    color: var(--accent);
+    font-family: Georgia, serif;
+}
+.steps h3 {
+    font-size: 17px;
+    margin: 0 0 10px;
+}
+.steps p {
+    font-size: 14px;
+    line-height: 1.8;
+    margin: 0;
+    color: #59615a;
+}
+@media (max-width: 760px) {
+    .guide {
+        padding-block: 40px;
+    }
+    .heading h2 {
+        font-size: 30px;
+    }
+    .steps {
+        grid-template-columns: 1fr;
+        gap: 22px;
+    }
+}

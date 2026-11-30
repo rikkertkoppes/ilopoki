@@ -112,3 +112,11 @@ For visual changes, compare equivalent project documents and camera settings in 
 Mold generation and unions retain the original sampled-mesh constraints. Not every arbitrary self-intersecting or undercut surface can produce a valid radial mold; the engine reports geometry errors. Expensive fabrication currently runs synchronously in the browser. Physical manufacturing tolerances remain part of the design, rather than being inferred from a viewport preview.
 
 Changes are recorded in focused commits authored by `Codex <codex@openai.com>`. Existing history is not rewritten or reconstructed.
+
+## Landing page and getting started
+
+The public introduction lives at `/`; the editor lives at `/app`. Both routes share the same origin, so existing locally saved projects remain available after the move. The landing page is server-rendered and keeps the editor and geometry code out of its component tree.
+
+The loft guide starts with the built-in six-circle vase. The lathe guide combines a 30 mm circle with an ellipse (radii 15 and 45 mm), rotated 90° around X and translated 45 mm along X and Z, with a 30 mm reference radius. This produces a closed ring surface. Both guides include actual editor screenshots in `public/screenshots`; update these captures when the corresponding UI changes.
+
+The page credits AI generation, states that the app is free to use, and links to Rikkert’s Buy Me a Coffee page for optional support.
