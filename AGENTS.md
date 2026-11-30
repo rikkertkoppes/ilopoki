@@ -21,10 +21,10 @@ Final response should contain only:
 - use a newline between functions
 - use 4 spaces for tabs
 - organize imports:
-  - first external imports, then a newline
-  - then local @ imports, then a newline
-  - then local imports, then a newline
-  - finally css module imports
+    - first external imports, then a newline
+    - then local @ imports, then a newline
+    - then local imports, then a newline
+    - finally css module imports
 
 ## Efficiency
 

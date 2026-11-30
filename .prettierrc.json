@@ -1,13 +1,14 @@
 {
-  "singleQuote": true,
-  "trailingComma": "all",
-  "plugins": ["@trivago/prettier-plugin-sort-imports"],
-  "importOrder": [
-    "<THIRD_PARTY_MODULES>",
-    "^@/",
-    "^(?!.*\\.css$)[./]",
-    "\\.css$"
-  ],
-  "importOrderSeparation": true,
-  "importOrderSortSpecifiers": true
+    "singleQuote": true,
+    "trailingComma": "all",
+    "plugins": ["@trivago/prettier-plugin-sort-imports"],
+    "importOrder": [
+        "<THIRD_PARTY_MODULES>",
+        "^@/",
+        "^(?!.*\\.css$)[./]",
+        "\\.css$"
+    ],
+    "importOrderSeparation": true,
+    "importOrderSortSpecifiers": true,
+    "tabWidth": 4
 }
