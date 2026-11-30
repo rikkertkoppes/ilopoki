@@ -1,26 +1,49 @@
 // Replace the edge caps of two touching panels with a matched pair of lugs.
 // Each free end has a flat 2 mm leaf and 14 mm of unobstructed clip depth.
-import { cross, dot, sub, unit } from './ceramic.js';
+import { Vector } from '../types';
+import { cross, dot, sub, unit } from './ceramic';
 
-const pointKey = (p) => p.map((v) => Math.round(v * 1e7)).join(',');
+interface Contact {
+    name: string;
+    a: Vector;
+    b: Vector;
+    backA: Vector;
+    backB: Vector;
+    mesh: (Vector[] | null)[];
+    index: number;
+}
+interface ContactPair {
+    a: Contact;
+    b: Contact;
+}
 
-const add = (a, b, s = 1) => a.map((v, i) => v + b[i] * s);
+const pointKey = (p: Vector) => p.map((v) => Math.round(v * 1e7)).join(',');
 
-const middle = (a, b) => add(a, sub(b, a), 0.5);
+const add = (a: Vector, b: Vector, s: number = 1) =>
+    a.map((v, i) => v + b[i] * s);
 
-const length = (v) => Math.hypot(...v);
+const middle = (a: Vector, b: Vector) => add(a, sub(b, a), 0.5);
 
-const edgeKey = (a, b) => [pointKey(a), pointKey(b)].sort().join('|');
+const length = (v: Vector) => Math.hypot(...v);
+
+const edgeKey = (a: Vector, b: Vector) =>
+    [pointKey(a), pointKey(b)].sort().join('|');
 
 export function clipFixture() {
-    const caps = new Map(),
-        counts = new Map();
+    const caps = new Map<string, Contact[]>(),
+        counts = new Map<string, number>();
 
-    function record(name) {
-        return (a, b, backA, backB, mesh) => {
+    function record(name: string) {
+        return (
+            a: Vector,
+            b: Vector,
+            backA: Vector,
+            backB: Vector,
+            mesh: (Vector[] | null)[],
+        ) => {
             const key = edgeKey(a, b);
             if (!caps.has(key)) caps.set(key, []);
-            caps.get(key).push({
+            caps.get(key)!.push({
                 name,
                 a,
                 b,
@@ -32,7 +55,7 @@ export function clipFixture() {
         };
     }
 
-    function join(first, second) {
+    function join(first: string, second: string) {
         const edges = [];
         for (const pair of caps.values()) {
             const a = pair.find((c) => c.name === first),
@@ -43,20 +66,22 @@ export function clipFixture() {
             throw Error(
                 'Missing clip seam between ' + first + ' and ' + second + '.',
             );
-        const nodes = new Map();
+        const nodes = new Map<string, ContactPair[]>();
         for (const edge of edges)
             for (const p of [edge.a.a, edge.a.b]) {
                 const key = pointKey(p);
                 if (!nodes.has(key)) nodes.set(key, []);
-                nodes.get(key).push(edge);
+                nodes.get(key)!.push(edge);
             }
         let key = [...nodes].find(([, e]) => e.length === 1)?.[0];
         const path = [],
             points = [],
             dist = [0];
-        let last;
+        let last: ContactPair | undefined;
         while (key) {
-            const e = nodes.get(key).find((v) => v !== last);
+            const e: ContactPair | undefined = nodes
+                .get(key)!
+                .find((v) => v !== last);
             if (!e) break;
             const forward = pointKey(e.a.a) === key,
                 p = forward ? e.a.a : e.a.b,
@@ -64,7 +89,7 @@ export function clipFixture() {
             if (!points.length) points.push(p);
             points.push(q);
             path.push(e);
-            dist.push(dist.at(-1) + length(sub(q, p)));
+            dist.push(dist[dist.length - 1] + length(sub(q, p)));
             key = pointKey(q);
             last = e;
         }
@@ -76,7 +101,7 @@ export function clipFixture() {
                     second +
                     '.',
             );
-        const total = dist.at(-1),
+        const total = dist[dist.length - 1],
             count = Math.max(1, Math.min(path.length, Math.ceil(total / 85)));
         let next = 0,
             placed = 0;
@@ -100,12 +125,12 @@ export function clipFixture() {
         counts.set(first + ' / ' + second, placed);
     }
 
-    function build(path, points, dist) {
+    function build(path: ContactPair[], points: Vector[], dist: number[]) {
         const first = points[0],
-            last = points.at(-1),
+            last = points[points.length - 1],
             axis = unit(sub(last, first));
 
-        function shift(c) {
+        function shift(c: Contact) {
             return sub(middle(c.backA, c.backB), middle(c.a, c.b));
         }
 
@@ -129,16 +154,18 @@ export function clipFixture() {
             add(
                 root,
                 axis,
-                width * ((d - dist[0]) / (dist.at(-1) - dist[0]) - 0.5),
+                width *
+                    ((d - dist[0]) / (dist[dist.length - 1] - dist[0]) - 0.5),
             ),
         );
         for (const [which, sign] of [
             ['a', 1],
             ['b', -1],
-        ]) {
+        ] as const) {
             const tri = path[0][which].mesh;
 
-            const quad = (a, b, c, d) => tri.push([a, b, c], [a, c, d]);
+            const quad = (a: Vector, b: Vector, c: Vector, d: Vector) =>
+                tri.push([a, b, c], [a, c, d]);
 
             for (let i = 0; i < path.length; i++) {
                 const f = path[i][which],

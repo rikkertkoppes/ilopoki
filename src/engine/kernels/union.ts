@@ -1,21 +1,37 @@
 import { place } from '../compile';
-import { cap, ceramicSkin, cross, dot, sub } from './ceramic.js';
-import { angularSamples, surfaceRows } from './sampling.js';
+import type { GeometryNode, Rows, Triangles, Vector } from '../types';
+import { cap, ceramicSkin, cross, dot, sub } from './ceramic';
+import { angularSamples, surfaceRows } from './sampling';
+
+interface UnionFace {
+    pts: Vector[];
+    temporary: boolean;
+    n: Vector;
+    bounds: Vector[];
+}
+interface Polygon {
+    poly: Vector[];
+    temporary: boolean;
+}
+type FaceTree<T = UnionFace> = { bounds: Vector[] } & (
+    | { items: T[]; left?: never; right?: never }
+    | { items?: never; left: FaceTree<T>; right: FaceTree<T> }
+);
 
 const axes = [0, 1, 2];
 
-const middle = (pts) =>
+const middle = (pts: Vector[]) =>
     axes.map((k) => pts.reduce((s, p) => s + p[k], 0) / pts.length);
 
-const box = (pts) => [
+const box = (pts: Vector[]) => [
     axes.map((k) => Math.min(...pts.map((p) => p[k]))),
     axes.map((k) => Math.max(...pts.map((p) => p[k]))),
 ];
 
-const overlaps = (a, b, e) =>
+const overlaps = (a: Vector[], b: Vector[], e: number) =>
     axes.every((k) => a[0][k] <= b[1][k] + e && b[0][k] <= a[1][k] + e);
 
-function index(items) {
+function index<T extends { bounds: Vector[] }>(items: T[]): FaceTree<T> {
     const bounds = [
         axes.map((k) =>
             items.reduce((v, t) => Math.min(v, t.bounds[0][k]), Infinity),
@@ -39,7 +55,12 @@ function index(items) {
     };
 }
 
-function query(tree, bounds, e, out = []) {
+function query<T extends { bounds: Vector[] }>(
+    tree: FaceTree<T>,
+    bounds: Vector[],
+    e: number,
+    out: T[] = [],
+) {
     if (!overlaps(tree.bounds, bounds, e)) return out;
     if (tree.items) {
         for (const item of tree.items)
@@ -51,14 +72,14 @@ function query(tree, bounds, e, out = []) {
     return out;
 }
 
-function face(pts, temporary = false) {
+function face(pts: Vector[], temporary: boolean = false) {
     const n = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])),
         len = Math.hypot(...n);
     if (!len) return null;
     return { pts, temporary, n: n.map((v) => v / len), bounds: box(pts) };
 }
 
-function rowTriangles(rows) {
+function rowTriangles(rows: Rows) {
     const out = [];
     for (let j = 1; j < rows.length; j++)
         for (let i = 0; i < rows[j].length; i++) {
@@ -70,17 +91,17 @@ function rowTriangles(rows) {
     return out;
 }
 
-function closed(n) {
+function closed(n: GeometryNode): UnionFace[] {
     if (n.type === 'union') {
         if (n.children.length !== 2) throw Error('Union needs two surfaces.');
-        return merge(...n.children.map(closed))
+        return merge(closed(n.children[0]), closed(n.children[1]))
             .map((f) =>
                 face(
                     f.pts.map((p) => place(p, n)),
                     f.temporary,
                 ),
             )
-            .filter(Boolean);
+            .filter((f): f is UnionFace => f !== null);
     }
     const rows = surfaceRows(n, angularSamples(n));
     const faces = rowTriangles(rows).map((t) => face(t));
@@ -90,12 +111,12 @@ function closed(n) {
         n.thickness ?? 0,
         n.closeTop,
     )) {
-        for (const t of part.triangles ?? rowTriangles(part.rows))
+        for (const t of part.triangles ?? rowTriangles(part.rows ?? []))
             faces.push(face(t));
     }
     if (!n.thickness) {
         const first = rows[0],
-            last = rows.at(-1);
+            last = rows[rows.length - 1];
         const periodic = first.every(
             (p, i) => Math.hypot(...sub(p, last[i])) < 1e-8,
         );
@@ -106,7 +127,7 @@ function closed(n) {
                 for (const t of cap(last)) faces.push(face(t, true));
         }
     }
-    const valid = faces.filter(Boolean);
+    const valid = faces.filter((f): f is UnionFace => f !== null);
     if (!valid.length) throw Error('Union needs two nonempty surfaces.');
     const origin = valid[0].pts[0];
     const volume = valid.reduce(
@@ -117,13 +138,14 @@ function closed(n) {
     if (!volume)
         throw Error('A union operand must enclose a volume when capped.');
     return volume < 0
-        ? valid.map((f) => face(f.pts.slice().reverse(), f.temporary))
+        ? valid.map((f) => face(f.pts.slice().reverse(), f.temporary)!)
         : valid;
 }
 
-const distance = (p, origin, n) => dot(sub(p, origin), n);
+const distance = (p: Vector, origin: Vector, n: number[]) =>
+    dot(sub(p, origin), n);
 
-function split(poly, origin, n, e) {
+function split(poly: Vector[], origin: Vector, n: Vector, e: number) {
     const ds = poly.map((p) => distance(p, origin, n));
     if (!ds.some((d) => d > e) || !ds.some((d) => d < -e)) return [poly];
     const front = [],
@@ -145,7 +167,7 @@ function split(poly, origin, n, e) {
     return [front, back];
 }
 
-function inTriangle(p, f, e) {
+function inTriangle(p: Vector, f: UnionFace, e: number) {
     return f.pts.every((a, i) => {
         const edge = sub(f.pts[(i + 1) % 3], a);
         return dot(cross(edge, sub(p, a)), f.n) >= -e * Math.hypot(...edge);
@@ -155,11 +177,11 @@ function inTriangle(p, f, e) {
 // Cast a skew ray so axis-aligned sheets do not systematically hit shared edges.
 const ray = [1, 0.319471, 0.172931];
 
-function outside(p, tree, e) {
-    const hits = [],
+function outside(p: Vector, tree: FaceTree, e: number) {
+    const hits: number[] = [],
         pending = [tree];
     while (pending.length) {
-        const node = pending.pop();
+        const node = pending.pop()!;
         let enter = 0,
             exit = Infinity;
         for (const k of axes) {
@@ -191,7 +213,7 @@ function outside(p, tree, e) {
 }
 
 // Limit splitting to the actual intersection segment or coplanar footprint.
-function interval(poly, ds, axis, e) {
+function interval(poly: Vector[], ds: number[], axis: Vector, e: number) {
     const values = [];
     for (let i = 0; i < poly.length; i++) {
         const j = (i + 1) % poly.length,
@@ -205,7 +227,7 @@ function interval(poly, ds, axis, e) {
     return [Math.min(...values), Math.max(...values)];
 }
 
-function subtractFootprint(poly, g, e) {
+function subtractFootprint(poly: Vector[], g: UnionFace, e: number) {
     const outside = [];
     let inside = poly;
     for (let i = 0; i < 3; i++) {
@@ -224,10 +246,16 @@ function subtractFootprint(poly, g, e) {
     return outside;
 }
 
-function clipFaces(source, other, first, e, out) {
+function clipFaces(
+    source: UnionFace[],
+    other: FaceTree,
+    first: boolean,
+    e: number,
+    out: Polygon[],
+) {
     for (const f of source) {
         const candidates = query(other, f.bounds, e),
-            coplanar = [];
+            coplanar: UnionFace[] = [];
         let fragments = [f.pts];
         for (const g of candidates) {
             const ds = f.pts.map((p) => distance(p, g.pts[0], g.n));
@@ -280,20 +308,20 @@ function clipFaces(source, other, first, e, out) {
 }
 
 // Propagate edge split points to neighboring patches before triangulating.
-function stitch(polys, e) {
-    const points = new Map(),
-        key = (p) => p.map((v) => Math.round(v / e)).join(',');
+function stitch(polys: Polygon[], e: number) {
+    const points = new Map<string, { p: Vector; bounds: Vector[] }>(),
+        key = (p: Vector) => p.map((v) => Math.round(v / e)).join(',');
 
     for (const f of polys)
         f.poly = f.poly.map((p) => {
             const k = key(p);
             if (!points.has(k)) points.set(k, { p, bounds: [p, p] });
-            return points.get(k).p;
+            return points.get(k)!.p;
         });
     const tree = index([...points.values()]),
         out = [];
     for (const { poly, temporary } of polys) {
-        const ring = [];
+        const ring: Vector[] = [];
         for (let i = 0; i < poly.length; i++) {
             const a = poly[i],
                 b = poly[(i + 1) % poly.length],
@@ -327,7 +355,7 @@ function stitch(polys, e) {
     return out;
 }
 
-function merge(a, b) {
+function merge(a: UnionFace[], b: UnionFace[]) {
     const ta = index([...a]),
         tb = index([...b]);
     const e =
@@ -337,13 +365,13 @@ function merge(a, b) {
             ...sub(tb.bounds[1], tb.bounds[0]),
         ) * 1e-9;
     if (!overlaps(ta.bounds, tb.bounds, e)) return [...a, ...b];
-    const out = [];
+    const out: Polygon[] = [];
     clipFaces(a, tb, true, e, out);
     clipFaces(b, ta, false, e, out);
     return stitch(out, e);
 }
 
-export const unionTriangles = (n) =>
+export const unionTriangles = (n: GeometryNode): Triangles =>
     closed(n)
         .filter((f) => !f.temporary)
         .map((f) => f.pts);

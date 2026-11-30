@@ -1,23 +1,25 @@
-import { slipWall } from './slipWall.js';
+import type { MeshData, Rows, Triangles, Vector } from '../types';
+import { slipWall } from './slipWall';
 
-export const sub = (a, b) => a.map((x, i) => x - b[i]);
+export const sub = (a: Vector, b: Vector): Vector => a.map((x, i) => x - b[i]);
 
-export const cross = (a, b) => [
+export const cross = (a: Vector, b: Vector): Vector => [
     a[1] * b[2] - a[2] * b[1],
     a[2] * b[0] - a[0] * b[2],
     a[0] * b[1] - a[1] * b[0],
 ];
 
-export const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+export const dot = (a: Vector, b: Vector): number =>
+    a.reduce((s, x, i) => s + x * b[i], 0);
 
-export const unit = (a) => {
+export const unit = (a: Vector): Vector => {
     const d = Math.hypot(...a);
     return d ? a.map((x) => x / d) : [0, 0, 0];
 };
 
-export const mix = (a, b, t) => a + (b - a) * t;
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-function ringNormal(ring) {
+function ringNormal(ring: Vector[]) {
     const n = [0, 0, 0];
     for (let i = 0; i < ring.length; i++) {
         const v = cross(
@@ -30,7 +32,7 @@ function ringNormal(ring) {
 }
 
 // Project onto the best-conditioned plane before clipping ears of a concave base.
-export function cap(ring) {
+export function cap(ring: Vector[]): Triangles {
     const normal = ringNormal(ring);
     if (!normal.some(Boolean)) return [];
     const axis = normal
@@ -40,7 +42,7 @@ export function cap(ring) {
         y = (axis + 2) % 3,
         sign = Math.sign(normal[axis]);
 
-    const turn = (a, b, c) =>
+    const turn = (a: Vector, b: Vector, c: Vector) =>
         sign * ((b[x] - a[x]) * (c[y] - a[y]) - (b[y] - a[y]) * (c[x] - a[x]));
 
     const center = ring.reduce(
@@ -84,10 +86,15 @@ export function cap(ring) {
     return tris;
 }
 
-export function ceramicSkin(rows, closed, t, closeTop = false) {
+export function ceramicSkin(
+    rows: Rows,
+    closed: boolean,
+    t: number,
+    closeTop: boolean = false,
+): MeshData[] {
     const parts = [];
     const first = rows[0],
-        last = rows.at(-1),
+        last = rows[rows.length - 1],
         bottom = ringNormal(first);
     if (closed) parts.push({ triangles: cap(first).map((f) => f.reverse()) });
     if (closeTop) parts.push({ triangles: cap(last) });
@@ -129,9 +136,9 @@ export function ceramicSkin(rows, closed, t, closeTop = false) {
         }),
     );
 
-    function trimEnd(rings, edge, normal) {
+    function trimEnd(rings: Rows, edge: Vector[], normal: Vector) {
         for (let i = 0; i < edge.length; i++) {
-            const level = (p) => dot(sub(p, edge[i]), normal) - t;
+            const level = (p: Vector) => dot(sub(p, edge[i]), normal) - t;
 
             const j = rings.findIndex((row) => level(row[i]) >= 0);
             if (j < 1)
@@ -168,8 +175,10 @@ export function ceramicSkin(rows, closed, t, closeTop = false) {
         }
     parts.push({ rows: inner.slice().reverse() });
     if (closeTop)
-        parts.push({ triangles: cap(inner.at(-1)).map((f) => f.reverse()) });
-    else parts.push({ rows: [last, inner.at(-1)] });
+        parts.push({
+            triangles: cap(inner[inner.length - 1]).map((f) => f.reverse()),
+        });
+    else parts.push({ rows: [last, inner[inner.length - 1]] });
     if (closed) parts.push({ triangles: cap(inner[0]) });
     else parts.push({ rows: [inner[0], first] });
     return parts;

@@ -1,10 +1,17 @@
-import { flip, planar } from './moldMesh.js';
+import type { Triangles, Vector } from '../types';
+import { flip, planar } from './moldMesh';
+
+export interface BoreHole {
+    center: Vector;
+    r: number;
+    ring: Vector[];
+}
 
 const up = [0, 0, 1],
     radius = 3,
     segments = 48;
 
-const distance = (p, a, b) => {
+const distance = (p: Vector, a: Vector, b: Vector) => {
     const x = b[0] - a[0],
         y = b[1] - a[1];
     const t = Math.max(
@@ -17,7 +24,7 @@ const distance = (p, a, b) => {
     return Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y);
 };
 
-function inside(p, loop) {
+function inside(p: Vector, loop: Vector[]) {
     let odd = false;
     for (let i = 0; i < loop.length; i++) {
         const a = loop[i],
@@ -33,7 +40,7 @@ function inside(p, loop) {
 }
 
 // Join both circles along their shared diameter, giving two simple polygons.
-export function boredFace(loop, holes) {
+export function boredFace(loop: Vector[], holes: BoreHole[]) {
     const [a, b, ...rest] = loop,
         first = [],
         second = [];
@@ -47,14 +54,21 @@ export function boredFace(loop, holes) {
     ];
 }
 
-export function socketPositions(axis, arc, receiver, depth, sign, skin) {
+export function socketPositions(
+    axis: Vector,
+    arc: Vector[],
+    receiver: Vector[],
+    depth: number,
+    sign: number,
+    skin: Triangles,
+) {
     const loop = [axis, ...arc],
         b = receiver[1],
         length = Math.hypot(b[0] - axis[0], b[1] - axis[1]);
     const x = (b[0] - axis[0]) / length,
         y = (b[1] - axis[1]) / length;
 
-    const point = (s, h) => [
+    const point = (s: number, h: number) => [
         axis[0] + s * x - h * y,
         axis[1] + s * y + h * x,
         axis[2],
@@ -93,11 +107,11 @@ export function socketPositions(axis, arc, receiver, depth, sign, skin) {
         )
             viable.push(s);
     }
-    if (!viable.length || viable.at(-1) - viable[0] < 7)
+    if (!viable.length || viable[viable.length - 1] - viable[0] < 7)
         throw Error(
             'This liner end has too little material for two 6 mm dowels. Use fewer radial pieces or enlarge the end profile.',
         );
-    return [viable[0], viable.at(-1)].map((s) => ({
+    return [viable[0], viable[viable.length - 1]].map((s) => ({
         center: point(s, 4.25),
         r: radius,
         ring: Array.from({ length: segments }, (_, i) => {
@@ -107,7 +121,14 @@ export function socketPositions(axis, arc, receiver, depth, sign, skin) {
     }));
 }
 
-export function linerSockets(axis, arc, receiver, depth, sign, skin) {
+export function linerSockets(
+    axis: Vector,
+    arc: Vector[],
+    receiver: Vector[],
+    depth: number,
+    sign: number,
+    skin: Triangles,
+) {
     const holes = socketPositions(axis, arc, receiver, depth, sign, skin);
     const faces = boredFace([axis, ...arc], holes);
     for (const { ring, center } of holes) {

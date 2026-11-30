@@ -1,4 +1,4 @@
-import { shadedGeometry } from './kernels/surfaceShading.js';
+import { shadedGeometry } from './kernels/surfaceShading';
 import type { MeshData } from './types';
 
 export function meshBuffers(mesh: MeshData) {

@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { cloneGraph } from './clones';
 import { applyCommand } from './commands';
 import { compile } from './compile';
-import { moldFiles } from './kernels/kitExport.js';
-import { generateMolds } from './kernels/molds.js';
-import { angularSamples, surfaceRows } from './kernels/sampling.js';
-import { binarySTL } from './kernels/stl.js';
+import { moldFiles } from './kernels/kitExport';
+import { generateMolds } from './kernels/molds';
+import { angularSamples, surfaceRows } from './kernels/sampling';
+import { binarySTL } from './kernels/stl';
+import { shadedGeometry } from './kernels/surfaceShading';
 import { createNode, exampleProject } from './nodes';
 import { combine } from './operations/arithmetic';
 import { place } from './operations/transform';
@@ -161,6 +162,17 @@ describe('graph edits and persistence', () => {
     });
 });
 describe('sampling and fabrication', () => {
+    it('rejects scalar values where surface sampling requires vectors', () => {
+        expect(() => surfaceRows(createNode('const', 1), [0, 0.5])).toThrow(
+            'Expected a vector-valued geometry.',
+        );
+    });
+    it('handles absent mesh data explicitly', () => {
+        expect(binarySTL([{}])).toBeNull();
+        expect(() => shadedGeometry(undefined, undefined)).toThrow(
+            'Mesh geometry is missing.',
+        );
+    });
     it('samples finite geometry and writes a valid binary STL header', () => {
         const scene = createSceneEngine().build(exampleProject());
         expect(scene.errors).toEqual([]);
@@ -196,5 +208,16 @@ describe('sampling and fabrication', () => {
             expect(svg).toContain('fill-rule="evenodd"');
             expect(svg).toContain('mm');
         }
+        kit.forms = [
+            {
+                name: 'empty',
+                triangles: [],
+                direction: [0, 0, 1],
+                release: [0, 0, 1],
+            },
+        ];
+        expect(() => moldFiles(kit, true)).toThrow(
+            'contains no printable triangles',
+        );
     }, 30000);
 });

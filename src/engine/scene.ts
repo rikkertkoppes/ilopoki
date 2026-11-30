@@ -1,12 +1,12 @@
 import { cloneGraph } from './clones';
 import { compile, place, signature } from './compile';
 import { geometryKey, loftMaterial } from './glaze';
-import { ceramicSkin } from './kernels/ceramic.js';
-import { generateMolds } from './kernels/molds.js';
-import { referenceMeshes } from './kernels/references.js';
-import { angularSamples, surfaceRows } from './kernels/sampling.js';
-import { formColor } from './kernels/sheets.js';
-import { unionTriangles } from './kernels/union.js';
+import { ceramicSkin } from './kernels/ceramic';
+import { generateMolds } from './kernels/molds';
+import { referenceMeshes } from './kernels/references';
+import { angularSamples, surfaceRows } from './kernels/sampling';
+import { formColor } from './kernels/sheets';
+import { unionTriangles } from './kernels/union';
 import { createNode, nodeName } from './nodes';
 import { ancestors, flatten, takesArguments } from './tree';
 import type {

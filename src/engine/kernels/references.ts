@@ -1,3 +1,5 @@
+import type { Triangles, Vector } from '../types';
+
 // Display-only reference assets. Coordinates and displayed dimensions are in mm.
 export const referenceInfo = {
     cube: {
@@ -15,26 +17,27 @@ export const referenceInfo = {
 };
 
 const tau = 2 * Math.PI;
-const cache = new Map();
+type ReferenceMesh = { color: Vector; triangles: Triangles };
+const cache = new Map<string, ReferenceMesh[]>();
 const charcoal = [0.105, 0.12, 0.13];
 const ivory = [0.965, 0.94, 0.85];
 const indigo = [0.2, 0.38, 0.53];
 
 function builder() {
-    const materials = new Map();
+    const materials = new Map<Vector, ReferenceMesh>();
 
-    function triangle(color, a, b, c) {
+    function triangle(color: Vector, a: Vector, b: Vector, c: Vector) {
         if (!materials.has(color))
             materials.set(color, { color, triangles: [] });
-        materials.get(color).triangles.push([a, b, c]);
+        materials.get(color)!.triangles.push([a, b, c]);
     }
 
-    function quad(color, a, b, c, d) {
+    function quad(color: Vector, a: Vector, b: Vector, c: Vector, d: Vector) {
         triangle(color, a, b, c);
         triangle(color, a, c, d);
     }
 
-    function join(color, lower, upper) {
+    function join(color: Vector, lower: Vector[], upper: Vector[]) {
         const n = Math.max(lower.length, upper.length);
         for (let i = 0; i < n; i++) {
             const j = (i + 1) % n;
@@ -49,8 +52,17 @@ function builder() {
     return { quad, join, finish: () => [...materials.values()] };
 }
 
-function box(m, color, x0, y0, z0, x1, y1, z1) {
-    const ring = (z) => [
+function box(
+    m: ReturnType<typeof builder>,
+    color: Vector,
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+) {
+    const ring = (z: number) => [
         [x0, y0, z],
         [x1, y0, z],
         [x1, y1, z],
@@ -60,11 +72,11 @@ function box(m, color, x0, y0, z0, x1, y1, z1) {
     const a = ring(z0),
         b = ring(z1);
     m.join(color, a, b);
-    m.quad(color, ...a.slice().reverse());
-    m.quad(color, ...b);
+    m.quad(color, a[3], a[2], a[1], a[0]);
+    m.quad(color, b[0], b[1], b[2], b[3]);
 }
 
-function cube(m) {
+function cube(m: ReturnType<typeof builder>) {
     // Exposed strips of the core separate the six grids of chamfered facelets.
     box(m, charcoal, -28.25, -28.25, 0.25, 28.25, 28.25, 56.75);
     const colors = [
@@ -79,7 +91,7 @@ function cube(m) {
         const axis = Math.floor(face / 2),
             sign = face % 2 ? -1 : 1;
 
-        const map = (u, v, depth) => {
+        const map = (u: number, v: number, depth: number) => {
             const p = [0, 0, 28.5];
             p[axis] += sign * depth;
             p[(axis + 1) % 3] += sign * u;
@@ -114,7 +126,7 @@ function cube(m) {
 export const defaultRulerCm = 30;
 export const maxRulerCm = 1000;
 
-function ruler(m, lengthCm) {
+function ruler(m: ReturnType<typeof builder>, lengthCm: number) {
     const height = lengthCm * 10;
     const digits = [
         'abcdef',
@@ -128,7 +140,7 @@ function ruler(m, lengthCm) {
         'abcdefg',
         'abcdfg',
     ];
-    const bars = {
+    const bars: Record<string, number[]> = {
         a: [0, 2, 1, 2],
         b: [1, 1, 1, 2],
         c: [1, 0, 1, 1],
@@ -138,7 +150,7 @@ function ruler(m, lengthCm) {
         g: [0, 1, 1, 1],
     };
 
-    const ring = (z) => [
+    const ring = (z: number) => [
         [-5.5, -0.8, z],
         [5.5, -0.8, z],
         [5.5, 0.8, z],
@@ -151,15 +163,27 @@ function ruler(m, lengthCm) {
         const body = dark ? indigo : ivory,
             ink = dark ? ivory : charcoal;
         m.join(body, ring(bottom), ring(top));
-        if (!bottom) m.quad(body, ...ring(0).reverse());
-        if (top === height) m.quad(body, ...ring(top));
+        if (!bottom)
+            m.quad(body, ring(0)[3], ring(0)[2], ring(0)[1], ring(0)[0]);
+        if (top === height)
+            m.quad(
+                body,
+                ring(top)[0],
+                ring(top)[1],
+                ring(top)[2],
+                ring(top)[3],
+            );
         for (const side of [-1, 1]) {
-            function mark(x0, z0, x1, z1) {
+            function mark(x0: number, z0: number, x1: number, z1: number) {
                 const lo = Math.max(bottom, z0),
                     hi = Math.min(top, z1);
                 if (hi <= lo) return;
 
-                const point = (x, z) => [-side * x, side * 0.86, z];
+                const point = (x: number, z: number) => [
+                    -side * x,
+                    side * 0.86,
+                    z,
+                ];
 
                 m.quad(
                     ink,
@@ -198,9 +222,14 @@ function ruler(m, lengthCm) {
     }
 }
 
-function tea(m) {
+function tea(m: ReturnType<typeof builder>) {
     // Profiles begin and end on the axis, including the cups' interior bowls.
-    function vessel(x, y, profile, segments = 40) {
+    function vessel(
+        x: number,
+        y: number,
+        profile: [number, number, number[]?][],
+        segments: number = 40,
+    ) {
         let previous;
         for (const [r, z, color = ivory] of profile) {
             const row =
@@ -215,7 +244,7 @@ function tea(m) {
         }
     }
 
-    function tube(y, path, hollow = false) {
+    function tube(y: number, path: number[][], hollow: boolean = false) {
         const n = 16;
         const frames = path.map(([x, z, r], i) => {
             const a = path[Math.max(0, i - 1)],
@@ -223,7 +252,7 @@ function tea(m) {
             const dx = b[0] - a[0],
                 dz = b[1] - a[1],
                 d = Math.hypot(dx, dz);
-            return (scale) =>
+            return (scale: number) =>
                 Array.from({ length: n }, (_, j) => {
                     const u = r * scale * Math.cos((tau * j) / n);
                     return [
@@ -238,13 +267,15 @@ function tea(m) {
             m.join(ivory, outer[i - 1], outer[i]);
         if (hollow) {
             const inner = frames.map((f) => f(0.65));
-            m.join(indigo, outer.at(-1), inner.at(-1));
+            m.join(indigo, outer[outer.length - 1], inner[inner.length - 1]);
             for (let i = inner.length - 1; i > 0; i--)
                 m.join(ivory, inner[i], inner[i - 1]);
             m.join(ivory, inner[0], outer[0]);
         } else {
             m.join(ivory, [[path[0][0], y, path[0][1]]], outer[0]);
-            m.join(ivory, outer.at(-1), [[path.at(-1)[0], y, path.at(-1)[1]]]);
+            m.join(ivory, outer[outer.length - 1], [
+                [path[path.length - 1][0], y, path[path.length - 1][1]],
+            ]);
         }
     }
 
@@ -351,7 +382,10 @@ function tea(m) {
 
 const makers = { cube, ruler, tea };
 
-export function referenceMeshes(type, lengthCm = defaultRulerCm) {
+export function referenceMeshes(
+    type: string,
+    lengthCm: number = defaultRulerCm,
+): ReferenceMesh[] {
     if (!Object.hasOwn(makers, type)) return [];
     if (type === 'ruler' && lengthCm !== defaultRulerCm) {
         if (
@@ -366,8 +400,8 @@ export function referenceMeshes(type, lengthCm = defaultRulerCm) {
     }
     if (!cache.has(type)) {
         const m = builder();
-        makers[type](m, lengthCm);
+        makers[type as keyof typeof makers](m, lengthCm);
         cache.set(type, m.finish());
     }
-    return cache.get(type);
+    return cache.get(type)!;
 }

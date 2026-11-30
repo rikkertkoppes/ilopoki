@@ -1,6 +1,6 @@
-import { type ZipEntry, moldFiles, moldZip, zip } from './kernels/kitExport.js';
-import { fabricationMesh } from './kernels/sheets.js';
-import { binarySTL } from './kernels/stl.js';
+import { type ZipEntry, moldFiles, moldZip, zip } from './kernels/kitExport';
+import { fabricationMesh } from './kernels/sheets';
+import { binarySTL } from './kernels/stl';
 import { serializeProject } from './project';
 import type { FabricationPart, MeshData, ProjectState, Scene } from './types';
 

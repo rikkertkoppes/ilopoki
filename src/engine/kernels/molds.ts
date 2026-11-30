@@ -1,26 +1,34 @@
-import { cross, dot, sub } from './ceramic.js';
-import { boredFace, linerSockets } from './linerKeys.js';
-import { refinePatch } from './meshQuality.js';
-import { clipVase, flip, mapped, planar } from './moldMesh.js';
-import { prismJoints } from './prismJoints.js';
-import { reservoirJoint } from './reservoir.js';
-import { clippedNormals, shadedGeometry } from './surfaceShading.js';
+import type {
+    FabricationPart,
+    MoldKit,
+    MoldSettings,
+    Rows,
+    Triangles,
+    Vector,
+} from '../types';
+import { cross, dot, sub } from './ceramic';
+import { boredFace, linerSockets } from './linerKeys';
+import { refinePatch } from './meshQuality';
+import { clipVase, flip, mapped, planar } from './moldMesh';
+import { prismJoints } from './prismJoints';
+import { reservoirJoint } from './reservoir';
+import { clippedNormals, shadedGeometry } from './surfaceShading';
 
 const TAU = 2 * Math.PI;
 
-const sequence = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
+const sequence = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n);
 
-const mod = (a) => ((a % TAU) + TAU) % TAU;
+const mod = (a: number) => ((a % TAU) + TAU) % TAU;
 
-function sectionData(rows) {
+function sectionData(rows: Rows) {
     const foot = rows[0],
         cx = foot.reduce((s, p) => s + p[0], 0) / foot.length,
         cy = foot.reduce((s, p) => s + p[1], 0) / foot.length;
     const sections = rows.map((row) => {
         const z = row.reduce((sum, p) => sum + p[2] / row.length, 0);
-        let points = row.map(([x, y]) => [x - cx, y - cy]);
+        const points = row.map(([x, y]) => [x - cx, y - cy]);
 
-        const angle = (p) => mod(Math.atan2(p[1], p[0]));
+        const angle = (p: number[]) => mod(Math.atan2(p[1], p[0]));
 
         let sweep = 0;
         for (let i = 0; i < points.length; i++)
@@ -34,23 +42,28 @@ function sectionData(rows) {
             throw Error(
                 'A radial mold needs a single, counterclockwise outline around the base center at each height.',
             );
-        points = points
+        const sortedPoints = points
             .map((p) => ({ p, a: angle(p) }))
             .sort((a, b) => a.a - b.a);
         return {
             z,
-            points,
-            max: points.reduce((m, q) => Math.max(m, Math.hypot(...q.p)), 0),
+            points: sortedPoints,
+            max: sortedPoints.reduce(
+                (m, q) => Math.max(m, Math.hypot(...q.p)),
+                0,
+            ),
         };
     });
     if (sections.some((s, i) => i && s.z <= sections[i - 1].z))
         throw Error('Profile centers must rise from foot to rim.');
 
-    const minZ = (row) => row.reduce((v, p) => Math.min(v, p[2]), Infinity);
+    const minZ = (row: Vector[]) =>
+        row.reduce((v, p) => Math.min(v, p[2]), Infinity);
 
-    const maxZ = (row) => row.reduce((v, p) => Math.max(v, p[2]), -Infinity);
+    const maxZ = (row: Vector[]) =>
+        row.reduce((v, p) => Math.max(v, p[2]), -Infinity);
 
-    const high = maxZ(rows.at(-1)) + 8,
+    const high = maxZ(rows[rows.length - 1]) + 8,
         slanted = maxZ(foot) - minZ(foot) > 1e-7;
     // The lower tool pulls vertically. Its contact surface must be a height
     // field over the foot; a planar tilted profile supplies that field exactly.
@@ -68,7 +81,7 @@ function sectionData(rows) {
     if (normal[2] <= 0)
         throw Error('The base needs a foot with positive projected area.');
 
-    const footZ = (x, y) =>
+    const footZ = (x: number, y: number) =>
         centerZ - ((x - cx) * normal[0] + (y - cy) * normal[1]) / normal[2];
 
     if (slanted && foot.some(([x, y, z]) => Math.abs(z - footZ(x, y)) > 1e-5))
@@ -100,7 +113,10 @@ function sectionData(rows) {
     };
 }
 
-export function generateMolds(rows, settings = {}) {
+export function generateMolds(
+    rows: Rows,
+    settings: Partial<MoldSettings> = {},
+): MoldKit {
     const data = sectionData(rows);
     const first = settings.count || 2,
         last = settings.count || 12;
@@ -108,20 +124,28 @@ export function generateMolds(rows, settings = {}) {
         try {
             return radialKit(data, { ...settings, count });
         } catch (error) {
-            if (!error.releaseFailure || count === last) throw error;
+            if (!(error instanceof ReleaseError) || count === last) throw error;
         }
     }
+    throw new Error('No valid mold piece count.');
 }
 
-function blocked(message) {
-    const error = new Error(message);
-    error.releaseFailure = true;
+class ReleaseError extends Error {}
+
+function blocked(message: string) {
+    const error = new ReleaseError(message);
     return error;
 }
 
 function radialKit(
-    data,
-    { wall = 20, tool = 3, count, clearance = 0.15, holeDiameter = 13.5 },
+    data: ReturnType<typeof sectionData>,
+    {
+        wall = 20,
+        tool = 3,
+        count,
+        clearance = 0.15,
+        holeDiameter = 13.5,
+    }: Partial<MoldSettings> & { count: number },
 ) {
     if (!(wall >= 8 && tool >= 1 && clearance >= 0 && clearance <= 1))
         throw Error(
@@ -129,7 +153,7 @@ function radialKit(
         );
     const { sections, cx, cy, low, high, footZ, slanted } = data;
     const maxR = sections.reduce((m, s) => Math.max(m, s.max), 0),
-        R = Math.max(maxR, sections.at(-1).max + 5) + wall;
+        R = Math.max(maxR, sections[sections.length - 1].max + 5) + wall;
     let pieces = 0,
         phase = 0,
         cuts;
@@ -159,7 +183,7 @@ function radialKit(
             break;
         }
     }
-    if (!pieces)
+    if (!pieces || !cuts)
         throw blocked(
             'No radial pull direction cleared every sampled cavity face. Try more pieces or simplify the undercut.',
         );
@@ -169,8 +193,8 @@ function radialKit(
     const flatsPerPiece = sides / pieces,
         facetAngle = TAU / sides;
     const vertexScale = 1 / Math.cos(facetAngle / 2);
-    const parts = [],
-        forms = [],
+    const parts: FabricationPart[] = [],
+        forms: FabricationPart[] = [],
         baseFace = [],
         baseSheet = [],
         baseHoles = [],
@@ -193,16 +217,30 @@ function radialKit(
             'Increase the gypsum wall or reduce the retainer hole diameter to leave material around the holes.',
         );
 
-    const at = (r, a, z) => [cx + r * Math.cos(a), cy + r * Math.sin(a), z];
+    const at = (r: number, a: number, z: number) => [
+        cx + r * Math.cos(a),
+        cy + r * Math.sin(a),
+        z,
+    ];
 
-    const item = (name, triangles, direction, release = direction) => ({
+    const item = (
+        name: string,
+        triangles: Triangles,
+        direction: Vector,
+        release: Vector = direction,
+    ): FabricationPart => ({
         name,
         triangles,
         direction,
         release,
     });
 
-    function arc(r, start, z, polygon = false) {
+    function arc(
+        r: number,
+        start: number,
+        z: number,
+        polygon: boolean = false,
+    ) {
         const first = Math.round((start - phase) / step) * segments;
         return Array.from({ length: segments + 1 }, (_, i) => {
             const index = (first + i) % (segments * pieces),
@@ -214,14 +252,14 @@ function radialKit(
         });
     }
 
-    function bridge(a, b) {
+    function bridge(a: Vector[], b: Vector[]) {
         const out = [];
         for (let i = 1; i < a.length; i++)
             out.push([a[i - 1], b[i - 1], b[i]], [a[i - 1], b[i], a[i]]);
         return out;
     }
 
-    function disk(points, center) {
+    function disk(points: Vector[], center: Vector) {
         return refinePatch(
             points.slice(1).map((p, i) => [center, points[i], p]),
         );
@@ -229,17 +267,17 @@ function radialKit(
 
     // Split along the radial diameter of the socket. Each half is a simple
     // polygon whose semicircular boundary is shared with the tapered bore.
-    function socket(inner, outer, center) {
+    function socket(inner: Vector[], outer: Vector[], center: Vector) {
         const [x, y, z] = center,
             mid = (outer.length - 1) / 2;
         const axis = Math.atan2(y - cy, x - cx);
 
-        const ring = (r, h) =>
+        const ring = (r: number, h: number) =>
             Array.from({ length: 32 }, (_, i) =>
                 atSocket(r, axis + (TAU * i) / 32, h),
             );
 
-        function atSocket(r, a, h) {
+        function atSocket(r: number, a: number, h: number) {
             return [x + r * Math.cos(a), y + r * Math.sin(a), z + h];
         }
 
@@ -259,7 +297,11 @@ function radialKit(
         return flat;
     }
 
-    function band(inner, outer, centers) {
+    function band(
+        inner: Vector[],
+        outer: Vector[],
+        centers: { index: number; p: Vector }[],
+    ) {
         const out = [];
         const angularRadius = Math.asin(bore / ((A + R) / 2));
         const half = Math.max(
@@ -296,7 +338,7 @@ function radialKit(
         return out;
     }
 
-    function spun(center, profile, n = 32) {
+    function spun(center: Vector, profile: number[][], n: number = 32) {
         const rings = profile.map(([r, z]) =>
             sequence(n).map((t) => [
                 center[0] + r * Math.cos(TAU * (t % 1)),
@@ -318,12 +360,16 @@ function radialKit(
         at(R * vertexScale, phase + i * facetAngle, low - baseHeight),
     );
     const baseJoints = prismJoints(baseVertices, tool, low);
-    const collarRing = data.rows.at(-1).map(([x, y]) => [x, y, high]);
+    const collarRing = data.rows[data.rows.length - 1].map(([x, y]) => [
+        x,
+        y,
+        high,
+    ]);
     const skin = shadedGeometry([...data.rows, collarRing], null);
     const additionalForms = [],
         insertFace = [],
         insertRim = [],
-        puckFaces = [];
+        puckFaces: Triangles = [];
     for (let k = 0; k < pieces; k++) {
         const firstForm = forms.length,
             firstExtra = additionalForms.length;
@@ -404,7 +450,7 @@ function radialKit(
             cut,
             axisLow,
             axisHigh,
-            sections.at(-1).z,
+            sections[sections.length - 1].z,
             joints.landing,
             depth,
             seams,
@@ -417,14 +463,18 @@ function radialKit(
             -1,
             cut.faces,
         );
-        const sector = [...cut.body, ...joint.bodyClosure, ...lower.faces];
+        const sector: Triangles = [
+            ...cut.body,
+            ...joint.bodyClosure,
+            ...lower.faces,
+        ];
         sector.skinNormals = clippedNormals(
             skin,
             cut.body,
             cut.sourceFaces,
             false,
         );
-        parts.at(-1).triangles.skinNormals = clippedNormals(
+        parts[parts.length - 1].triangles.skinNormals = clippedNormals(
             skin,
             cut.body,
             cut.sourceFaces,
@@ -528,9 +578,9 @@ function radialKit(
     const down = [0, 0, -1];
 
     // Use a single fan on each flat back, without imprinting the socket grid there.
-    function backed(face, bound, z) {
+    function backed(face: Triangles, bound: Vector[], z: number) {
         const back = bound.map((p) => [p[0], p[1], z]),
-            closed = (a) => [...a, a[0]];
+            closed = (a: Vector[]) => [...a, a[0]];
 
         const mesh = [...face, ...flip(disk(closed(back), [cx, cy, z]))];
         for (let i = 0; i < bound.length; i++) {
@@ -582,8 +632,8 @@ function radialKit(
             up,
         ),
     );
-    forms.at(-2).formIndex = 10 * pieces;
-    forms.at(-1).formIndex = 10 * pieces + 1;
+    forms[forms.length - 2].formIndex = 10 * pieces;
+    forms[forms.length - 1].formIndex = 10 * pieces + 1;
     if (slanted) {
         const puck = item('base-puck', puckFaces, down);
         Object.defineProperty(puck, 'printTriangles', {
@@ -594,7 +644,7 @@ function radialKit(
 
         // A separate open pattern can also cast the puck in gypsum. Fill to the
         // lip to leave a planar bonding surface matching the finished base plate.
-        const invert = ([x, y, z]) => [x, y, 2 * low - baseHeight - z];
+        const invert = ([x, y, z]: Vector) => [x, y, 2 * low - baseHeight - z];
 
         const rim = insertRim.map(invert),
             seat = rim.map(([x, y, z]) => [x, y, z - tool]);
@@ -605,7 +655,7 @@ function radialKit(
             z,
         ]);
 
-        const closed = (ring) => [...ring, ring[0]];
+        const closed = (ring: Vector[]) => [...ring, ring[0]];
 
         const shoulder = [
             ...flip(bridge(closed(seat), closed(rim))),

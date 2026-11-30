@@ -1,6 +1,13 @@
+import type { Vector } from '../types';
+
 // Each strip lies on z = f(q), where q is perpendicular to the pull in XY.
 // Its plaster contact face can therefore slide along the pull without climbing.
-export function reservoirShoulder(lip, cx, cy, mid) {
+export function reservoirShoulder(
+    lip: Vector[],
+    cx: number,
+    cy: number,
+    mid: number,
+) {
     const outer = lip.map(([x, y, z]) => {
         const r = Math.hypot(x - cx, y - cy);
         return [x + (5 * (x - cx)) / r, y + (5 * (y - cy)) / r, z];
@@ -15,7 +22,8 @@ export function reservoirShoulder(lip, cx, cy, mid) {
         return { shoulder: outer, faces };
     }
 
-    const q = (p) => -(p[0] - cx) * Math.sin(mid) + (p[1] - cy) * Math.cos(mid);
+    const q = (p: Vector) =>
+        -(p[0] - cx) * Math.sin(mid) + (p[1] - cy) * Math.cos(mid);
 
     const innerQ = lip.map(q),
         outerQ = outer.map(q),
@@ -29,7 +37,7 @@ export function reservoirShoulder(lip, cx, cy, mid) {
     const shoulder = [];
     let i = 0;
 
-    function height(v) {
+    function height(v: number) {
         while (i + 1 < lip.length && innerQ[i + 1] < v - eps) i++;
         if (v <= innerQ[0]) return lip[0][2];
         if (i + 1 === lip.length) return lip[i][2];
@@ -51,7 +59,10 @@ export function reservoirShoulder(lip, cx, cy, mid) {
                 u = outerQ[j - 1];
             while (split < innerQ.length && innerQ[split] < v - eps) {
                 const s = innerQ[split++];
-                if (s <= u + eps || Math.abs(q(shoulder.at(-1)) - s) < eps)
+                if (
+                    s <= u + eps ||
+                    Math.abs(q(shoulder[shoulder.length - 1]) - s) < eps
+                )
                     continue;
                 const t = (s - u) / (v - u);
                 shoulder.push([

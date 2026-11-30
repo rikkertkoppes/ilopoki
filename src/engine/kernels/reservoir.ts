@@ -1,22 +1,24 @@
-import { boredFace, socketPositions } from './linerKeys.js';
-import { flip, mapped, planar } from './moldMesh.js';
+import type { Vector } from '../types';
+import { boredFace, socketPositions } from './linerKeys';
+import type { VaseCut } from './moldMesh';
+import { flip, mapped, planar } from './moldMesh';
 
 // The gluing surface follows the original lip, including tilted profiles.
 // Both prints share its triangles and its two bore rims exactly.
 export function reservoirJoint(
-    cut,
-    axisLow,
-    axisHigh,
-    axisZ,
-    landing,
-    depth,
-    seams,
+    cut: VaseCut,
+    axisLow: Vector,
+    axisHigh: Vector,
+    axisZ: number,
+    landing: Vector[],
+    depth: number,
+    seams: { normal: Vector }[],
 ) {
     const [cx, cy, high] = axisHigh,
         axis = [cx, cy, axisZ],
         lip = cut.lip;
 
-    const flat = (p) => [p[0], p[1], high],
+    const flat = (p: Vector) => [p[0], p[1], high],
         flatLip = lip.map(flat);
 
     const minZ = Math.min(axisZ, ...lip.map((p) => p[2]));
@@ -30,7 +32,7 @@ export function reservoirJoint(
         cut.body,
     );
 
-    const rimZ = (x, y) => {
+    const rimZ = (x: number, y: number) => {
         const dx = x - cx,
             dy = y - cy;
         if (Math.hypot(dx, dy) < 1e-8) return axisZ;
@@ -51,7 +53,7 @@ export function reservoirJoint(
         throw Error('Cannot locate the reservoir joint inside the rim.');
     };
 
-    const lift = ([x, y]) => [x, y, rimZ(x, y)];
+    const lift = ([x, y]: Vector) => [x, y, rimZ(x, y)];
 
     const glue = mapped(boredFace([axisHigh, ...flatLip], holes), lift);
     const bodyClosure = [...glue],
@@ -86,8 +88,8 @@ export function reservoirJoint(
                 [
                     axis,
                     lip[j],
-                    cut.shoulder.at(i ? -1 : 0),
-                    cut.rim.at(i ? -1 : 0),
+                    cut.shoulder[i ? cut.shoulder.length - 1 : 0],
+                    cut.rim[i ? cut.rim.length - 1 : 0],
                     axisHigh,
                 ],
                 n,

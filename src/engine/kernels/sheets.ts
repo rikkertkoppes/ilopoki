@@ -1,5 +1,7 @@
-import { cross, dot, sub } from './ceramic.js';
-import { boundary, slab } from './moldMesh.js';
+import type { FabricationPart, MeshData, Triangles, Vector } from '../types';
+import { cross, dot, sub } from './ceramic';
+import type { BoreHole } from './linerKeys';
+import { boundary, slab } from './moldMesh';
 
 export const formColor = [0.31, 0.59, 0.65];
 const formFill =
@@ -15,32 +17,32 @@ const formFill =
 // The extrusion direction becomes +Z in the fabrication files, and remains
 // in assembly coordinates in the viewport.
 export function sheet(
-    name,
-    face,
-    normal,
-    thickness,
-    direction,
-    release = normal,
-    holes = [],
-) {
-    const back = (p) => p.map((v, i) => v + thickness * normal[i]);
+    name: string,
+    face: Triangles,
+    normal: Vector,
+    thickness: number,
+    direction: Vector,
+    release: Vector = normal,
+    holes: Pick<BoreHole, 'center' | 'r'>[] = [],
+): FabricationPart {
+    const back = (p: Vector) => p.map((v, i) => v + thickness * normal[i]);
 
     const triangles = slab(face, back),
         origin = face[0][0];
     const x = normal[2] ? [1, 0, 0] : [-normal[1], normal[0], 0],
         y = cross(normal, x);
 
-    const flatten = (p) => {
+    const flatten = (p: Vector) => {
         const v = sub(p, origin);
         return [dot(v, x), dot(v, y), dot(v, normal)];
     };
 
-    const key = (p) => p.map((v) => Math.round(v * 1e8)).join(',');
+    const key = (p: Vector) => p.map((v) => Math.round(v * 1e8)).join(',');
 
     const edges = new Map(boundary(face).map(([a, b]) => [key(a), [a, b]])),
         loops = [];
     while (edges.size) {
-        const first = edges.keys().next().value,
+        const first = edges.keys().next().value!,
             loop = [];
         let next = first;
         do {
@@ -61,7 +63,7 @@ export function sheet(
                 max[i] = Math.max(max[i], p[i]);
             }
 
-    const round = (v) => Number(v.toFixed(6));
+    const round = (v: number) => Number(v.toFixed(6));
 
     const circles = holes.map(({ center, r }) => ({ p: flatten(center), r }));
     const outlines = loops.filter(
@@ -143,5 +145,5 @@ export function sheet(
     };
 }
 
-export const fabricationMesh = (p) =>
+export const fabricationMesh = (p: FabricationPart): MeshData =>
     'printTriangles' in p ? { triangles: p.printTriangles } : p;

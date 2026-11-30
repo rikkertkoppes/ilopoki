@@ -1,11 +1,12 @@
 import { compile, signature } from '../compile';
+import type { GeometryNode, Rows, Vector } from '../types';
 
-function walk(n, visit) {
+function walk(n: GeometryNode, visit: (node: GeometryNode) => void) {
     visit(n);
     for (const child of n.children) walk(child, visit);
 }
 
-function deviation(a, b, p, t) {
+function deviation(a: number[], b: number[], p: number[], t: number) {
     return Math.hypot(
         p[0] - a[0] - (b[0] - a[0]) * t,
         p[1] - a[1] - (b[1] - a[1]) * t,
@@ -14,10 +15,16 @@ function deviation(a, b, p, t) {
 }
 
 // Test the chord at three interior points so inflections at the midpoint survive.
-function refine(seeds, curves, depth) {
+function refine(seeds: number[], curves: CurveTest[], depth: number) {
     const result = [seeds[0]];
 
-    function interval(a, b, left, right, remaining) {
+    function interval(
+        a: number,
+        b: number,
+        left: Vector[],
+        right: Vector[],
+        remaining: number,
+    ) {
         if (remaining) {
             const m = (a + b) / 2,
                 mid = curves.map((c) => c.f(m));
@@ -52,7 +59,7 @@ function refine(seeds, curves, depth) {
     return result;
 }
 
-function curveTest(f, precision = 1) {
+function curveTest(f: (u: number) => Vector, precision: number = 1) {
     const low = [Infinity, Infinity, Infinity],
         high = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i <= 16; i++)
@@ -71,7 +78,7 @@ function curveTest(f, precision = 1) {
     };
 }
 
-function addCorners(knots, c) {
+function addCorners(knots: Set<number>, c: GeometryNode) {
     if (c.type !== 'polygon') return;
     for (let i = 0; i < c.n; i++) {
         const u = i / c.n - (c.phase ?? 0);
@@ -79,16 +86,19 @@ function addCorners(knots, c) {
     }
 }
 
-export function angularSamples(n, precision = 1) {
+export function angularSamples(
+    n: GeometryNode,
+    precision: number = 1,
+): number[] {
     let frequency = 1;
-    const tests = [],
-        corners = new Set();
+    const tests: CurveTest[] = [],
+        corners = new Set<number>();
     walk(n, (c) => {
         if ((c.type === 'sine' || c.type === 'triangular') && c.amplitude !== 0)
             frequency = Math.max(frequency, c.frequency);
         addCorners(corners, c);
         if (signature(c) === 'Curve')
-            tests.push(curveTest(compile(c), precision));
+            tests.push(curveTest(vectorFunction(c), precision));
     });
     const base = Math.min(8192, Math.max(16, 4 * frequency));
     for (let i = 0; i <= base; i++) corners.add(i / base);
@@ -102,8 +112,12 @@ export function angularSamples(n, precision = 1) {
     ).slice(0, -1);
 }
 
-export function surfaceRows(n, us, precision = 1) {
-    const f = compile(n),
+export function surfaceRows(
+    n: GeometryNode,
+    us: number[],
+    precision: number = 1,
+): Rows {
+    const f = vectorFunction(n),
         knots = new Set([0, 1]);
     walk(n, (c) => {
         if (c.type === 'loft')
@@ -142,8 +156,20 @@ export function surfaceRows(n, us, precision = 1) {
         tests,
         Math.max(0, Math.floor(Math.log2(maxRows / (seeds.length - 1)))),
     );
-    const rows = vs.map(() => Array(us.length));
+    const rows = vs.map(() => Array<Vector>(us.length));
     for (let i = 0; i < us.length; i++)
         for (let j = 0; j < vs.length; j++) rows[j][i] = f(us[i], vs[j]);
     return rows;
+}
+
+type CurveTest = { f: (u: number) => Vector; tolerance: number };
+
+function vectorFunction(node: GeometryNode) {
+    const evaluate = compile(node);
+    return (u: number, v?: number): Vector => {
+        const value = evaluate(u, v);
+        if (!Array.isArray(value))
+            throw new Error('Expected a vector-valued geometry.');
+        return value;
+    };
 }

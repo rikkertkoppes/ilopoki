@@ -1,7 +1,20 @@
+import type { Rows, Triangles, Vector } from '../types';
+
+export interface ShadedGeometry {
+    vertices: Float32Array;
+    indices: Uint32Array;
+    wire: Uint32Array | null;
+}
+
 // Split a vertex normal at boundaries and edges steeper than 30 degrees.
 // Weight each corner by its angle, so long skinny triangles do not dominate.
 // Transfer the source cell's corner normals to vertices created by clipping.
-export function clippedNormals(source, faces, sourceFaces, inverted) {
+export function clippedNormals(
+    source: ShadedGeometry,
+    faces: Triangles,
+    sourceFaces: number[],
+    inverted: boolean,
+) {
     const normals = new Float32Array(faces.length * 9);
     const { vertices, indices } = source;
     for (let f = 0; f < faces.length; f++) {
@@ -9,13 +22,14 @@ export function clippedNormals(source, faces, sourceFaces, inverted) {
             offsets = [0, 1, 2].map((k) => 6 * indices[start + k]);
         const [a, b, c] = offsets;
 
-        const edge = (i, j) =>
+        const edge = (i: number, j: number) =>
             [0, 1, 2].map((k) => vertices[j + k] - vertices[i + k]);
 
         const u = edge(a, b),
             v = edge(a, c);
 
-        const cross = (p, q, i, j) => p[i] * q[j] - p[j] * q[i];
+        const cross = (p: number[], q: number[], i: number, j: number) =>
+            p[i] * q[j] - p[j] * q[i];
 
         const determinants = [
             cross(u, v, 1, 2),
@@ -48,13 +62,17 @@ export function clippedNormals(source, faces, sourceFaces, inverted) {
 
 const smoothCosine = Math.cos(Math.PI / 6);
 
-export function shadedGeometry(rows, triangles) {
+export function shadedGeometry(
+    rows: Rows | null | undefined,
+    triangles: Triangles | null | undefined,
+): { vertices: Float32Array; indices: Uint32Array; wire: Uint32Array | null } {
+    if (!rows && !triangles) throw new Error('Mesh geometry is missing.');
     const skin = triangles?.skinNormals;
-    const points = [],
-        ids = new Map(),
-        byPoint = new WeakMap();
+    const points: Vector[] = [],
+        ids = new Map<string, number>(),
+        byPoint = new WeakMap<Vector, number>();
 
-    function pointId(p) {
+    function pointId(p: Vector) {
         let id = byPoint.get(p);
         if (id !== undefined) return id;
         const key =
@@ -75,7 +93,7 @@ export function shadedGeometry(rows, triangles) {
 
     const count = triangles
         ? triangles.length
-        : 2 * rows[0].length * (rows.length - 1);
+        : 2 * rows![0].length * (rows!.length - 1);
     const corners = new Uint32Array(3 * count);
     const parent = new Int32Array(3 * count),
         wire = [];
@@ -83,7 +101,7 @@ export function shadedGeometry(rows, triangles) {
         for (let f = 0; f < count; f++)
             for (let k = 0; k < 3; k++)
                 corners[3 * f + k] = pointId(triangles[f][k]);
-    } else {
+    } else if (rows) {
         const n = rows[0].length;
         const rings = rows.map((r) => r.map(pointId));
         let corner = 0;
@@ -102,20 +120,20 @@ export function shadedGeometry(rows, triangles) {
             }
     }
 
-    const next = (i) => (i % 3 === 2 ? i - 2 : i + 1);
+    const next = (i: number) => (i % 3 === 2 ? i - 2 : i + 1);
 
-    const smoothEdges = new Map(),
+    const smoothEdges = new Map<number, number>(),
         cornerNormals = new Float32Array(corners.length * 3);
     const angles = new Float32Array(corners.length);
 
-    const root = (i) => {
+    const root = (i: number) => {
         while (parent[i] !== i) {
             i = parent[i] = parent[parent[i]];
         }
         return i;
     };
 
-    function cornerAt(origin, first, second) {
+    function cornerAt(origin: number[], first: number[], second: number[]) {
         const x = first[0] - origin[0],
             y = first[1] - origin[1],
             z = first[2] - origin[2];
@@ -177,7 +195,7 @@ export function shadedGeometry(rows, triangles) {
             smoothEdges.delete(key);
             if (corners[previous] === p) continue;
 
-            function join(a, b) {
+            function join(a: number, b: number) {
                 const j = 3 * a,
                     h = 3 * b;
                 const cosine =
@@ -204,7 +222,7 @@ export function shadedGeometry(rows, triangles) {
             values.push(...points[corners[i]], 0, 0, 0);
         }
         indices[i] = g;
-        let k = 6 * g + 3;
+        const k = 6 * g + 3;
         for (let axis = 0; axis < 3; axis++)
             values[k + axis] += cornerNormals[f + axis] * angles[i];
     }

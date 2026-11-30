@@ -1,12 +1,14 @@
+import type { Triangles, Vector } from '../types';
+
 // Improve a coplanar patch while keeping its complete boundary fixed. Adjacent
 // patches can therefore be meshed independently without opening their seams.
-export function refinePatch(faces) {
+export function refinePatch(faces: Triangles) {
     if (faces.length < 2) return faces;
 
-    const length2 = (a, b) =>
+    const length2 = (a: number[], b: number[]) =>
         (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
-    function quality(a, b, c) {
+    function quality(a: number[], b: number[], c: number[]) {
         const ux = b[0] - a[0],
             uy = b[1] - a[1],
             uz = b[2] - a[2];
@@ -22,37 +24,38 @@ export function refinePatch(faces) {
         );
     }
 
-    const ids = new Map(),
-        points = [];
+    const ids = new Map<string, number>(),
+        points: Vector[] = [];
 
-    function index(p) {
+    function index(p: Vector) {
         const key = p.join(',');
         if (!ids.has(key)) {
             ids.set(key, points.length);
             points.push(p);
         }
-        return ids.get(key);
+        return ids.get(key)!;
     }
 
-    let triangles = faces.map((f) => f.map(index));
+    const triangles = faces.map((f) => f.map(index));
     const limit = triangles.length * 4 + 32;
     for (let pass = 0; pass < 48; pass++) {
-        const edges = new Map(),
-            pairs = [];
+        const edges = new Map<string, [number, number]>(),
+            pairs: [[number, number], number, number, number, number][] = [];
         triangles.forEach((tri, i) => {
             for (let j = 0; j < 3; j++) {
                 const a = tri[j],
                     b = tri[(j + 1) % 3],
                     key = Math.min(a, b) + ',' + Math.max(a, b);
                 if (edges.has(key))
-                    pairs.push([edges.get(key), i, a, b, tri[(j + 2) % 3]]);
+                    pairs.push([edges.get(key)!, i, a, b, tri[(j + 2) % 3]]);
                 else edges.set(key, [i, tri[(j + 2) % 3]]);
             }
         });
-        const used = new Set();
+        const used = new Set<number>();
         let changed = false;
 
-        const q = (a, b, c) => quality(points[a], points[b], points[c]);
+        const q = (a: number, b: number, c: number) =>
+            quality(points[a], points[b], points[c]);
 
         for (const [[i, d], j, a, b, c] of pairs) {
             if (used.has(i) || used.has(j)) continue;
@@ -65,7 +68,7 @@ export function refinePatch(faces) {
                 continue;
 
             // The replacement triangles must both face the original normal.
-            const normal = (u, v, w) => {
+            const normal = (u: number, v: number, w: number) => {
                 const p = points[u],
                     s = points[v],
                     t = points[w];

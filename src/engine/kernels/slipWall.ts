@@ -1,13 +1,33 @@
 // A thickness-t layer is the union of the radius-t neighborhoods of the
 // exterior triangles. Each neighborhood has two flat faces, three cylindrical
 // edge patches and three spherical corners. Keep only its cavity-facing skin.
-import { cross, dot, sub, unit } from './ceramic.js';
+import type { Rows, Triangles, Vector } from '../types';
+import { cross, dot, sub, unit } from './ceramic';
+
+type Patch = NonNullable<ReturnType<typeof patch>>;
+type PatchTree = { lo: Vector; hi: Vector } & (
+    | { items: Patch[]; left?: never; right?: never }
+    | { items?: never; left: PatchTree; right: PatchTree }
+);
+interface Plane {
+    n: Vector;
+    k: number;
+}
+interface ContourHit {
+    p: Vector;
+    plane: Plane | null;
+}
+interface ContourPoint {
+    u: number;
+    p: Vector;
+}
 
 const TAU = 2 * Math.PI;
 
-const along = (p, v, s) => p.map((x, i) => x + s * v[i]);
+const along = (p: Vector, v: Vector, s: number) =>
+    p.map((x, i) => x + s * v[i]);
 
-function patch(a, b, c, t) {
+function patch(a: Vector, b: Vector, c: Vector, t: number) {
     const n = unit(cross(sub(b, a), sub(c, a)));
     if (!n.some(Boolean)) return null;
     const vertices = [a, b, c];
@@ -30,7 +50,7 @@ function patch(a, b, c, t) {
     };
 }
 
-function hierarchy(items) {
+function hierarchy(items: Patch[]): PatchTree {
     const lo = [Infinity, Infinity, Infinity],
         hi = lo.map(() => -Infinity);
     for (const p of items)
@@ -51,18 +71,18 @@ function hierarchy(items) {
     };
 }
 
-function rayHit(tree, o, d, t) {
+function rayHit(tree: PatchTree, o: Vector, d: Vector, t: number) {
     let radius = Infinity,
-        plane = null;
+        plane: Plane | null = null;
 
-    function accept(r, face = null) {
+    function accept(r: number, face: Plane | null = null) {
         if (r >= 0 && r < radius) {
             radius = r;
             plane = face;
         }
     }
 
-    function test(f) {
+    function test(f: Patch) {
         if (o[2] < f.lo[2] || o[2] > f.hi[2]) return;
         const n = f.n;
         const h =
@@ -71,7 +91,7 @@ function rayHit(tree, o, d, t) {
             (o[2] - f.a[2]) * n[2];
         const dn = d[0] * n[0] + d[1] * n[1];
 
-        const inside = (p) =>
+        const inside = (p: number[]) =>
             f.edges.every(
                 ({ p: q, inward: v }) =>
                     (p[0] - q[0]) * v[0] +
@@ -119,7 +139,7 @@ function rayHit(tree, o, d, t) {
         }
     }
 
-    function visit(node) {
+    function visit(node: PatchTree) {
         if (o[2] < node.lo[2] || o[2] > node.hi[2]) return;
         let near = 0,
             far = radius;
@@ -154,7 +174,7 @@ function rayHit(tree, o, d, t) {
 
 // Join two loops using their common circumferential parameter. Extra vertices
 // mark intersections or curvature on only one of the two sections.
-function strip(a, b) {
+function strip(a: ContourPoint[], b: ContourPoint[]) {
     const out = [];
     let i = 0,
         j = 0;
@@ -175,18 +195,24 @@ function strip(a, b) {
     return out;
 }
 
-export function slipWall(rows, closed, t, vertical, closeTop = false) {
+export function slipWall(
+    rows: Rows,
+    closed: boolean,
+    t: number,
+    vertical: Vector,
+    closeTop: boolean = false,
+) {
     const origin = rows[0][0],
         x = unit(sub(rows[0][1], origin)),
         y = unit(cross(vertical, x));
     if (!y.some(Boolean)) return null;
 
-    const toLocal = (p) => {
+    const toLocal = (p: Vector) => {
         const v = sub(p, origin);
         return [dot(v, x), dot(v, y), dot(v, vertical)];
     };
 
-    const world = (p) =>
+    const world = (p: Vector) =>
         origin.map(
             (v, k) => v + x[k] * p[0] + y[k] * p[1] + vertical[k] * p[2],
         );
@@ -231,7 +257,7 @@ export function slipWall(rows, closed, t, vertical, closeTop = false) {
         floor = closed ? t : 0,
         tolerance = Math.max(0.001, Math.min(0.02, t * 0.012));
 
-    function contour(row) {
+    function contour(row: Vector[]) {
         const n = row.length,
             o = row.reduce(
                 (s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, row[0][2]],
@@ -239,12 +265,21 @@ export function slipWall(rows, closed, t, vertical, closeTop = false) {
             );
         const angles = row.map((p) => Math.atan2(p[1] - o[1], p[0] - o[0]));
 
-        const hit = (a) => rayHit(tree, o, [Math.cos(a), Math.sin(a), 0], t);
+        const hit = (a: number) =>
+            rayHit(tree, o, [Math.cos(a), Math.sin(a), 0], t);
 
         const vertices = angles.map(hit),
-            loop = [];
+            loop: ContourPoint[] = [];
 
-        function segment(a, b, left, right, u, v, depth) {
+        function segment(
+            a: number,
+            b: number,
+            left: ContourHit,
+            right: ContourHit,
+            u: number,
+            v: number,
+            depth: number,
+        ) {
             // Where two flat fronts meet, solve their two plane equations at this
             // height and check the intersection is actually exposed to the cavity.
             if (left.plane && right.plane) {
@@ -303,11 +338,11 @@ export function slipWall(rows, closed, t, vertical, closeTop = false) {
         return loop;
     }
 
-    const ceiling = levels.at(-1)[0][2] - (closeTop ? t : 0);
+    const ceiling = levels[levels.length - 1][0][2] - (closeTop ? t : 0);
     if (ceiling <= floor)
         throw Error('Wall thickness leaves no space between the ends.');
 
-    function atHeight(z) {
+    function atHeight(z: number) {
         const j = levels.findIndex((row) => row[0][2] >= z);
         const b = levels[j];
         if (!j || b[0][2] === z) return b;
@@ -322,21 +357,23 @@ export function slipWall(rows, closed, t, vertical, closeTop = false) {
             contours.push(contour(r));
     contours.push(contour(atHeight(ceiling)));
 
-    const boundary = (row) => row.map((p, i) => ({ u: i / row.length, p }));
+    const boundary = (row: Vector[]) =>
+        row.map((p, i) => ({ u: i / row.length, p }));
 
-    const triangles = [];
+    const triangles: Triangles = [];
 
-    function append(a, b) {
+    function append(a: ContourPoint[], b: ContourPoint[]) {
         for (const face of strip(a, b)) triangles.push(face);
     }
 
     for (let j = 1; j < contours.length; j++)
         append(contours[j], contours[j - 1]);
-    if (!closeTop) append(boundary(rows.at(-1)), contours.at(-1));
+    if (!closeTop)
+        append(boundary(rows[rows.length - 1]), contours[contours.length - 1]);
     if (!closed) append(contours[0], boundary(rows[0]));
     return {
         triangles,
         floor: contours[0].map((v) => v.p),
-        ceiling: contours.at(-1).map((v) => v.p),
+        ceiling: contours[contours.length - 1].map((v) => v.p),
     };
 }

@@ -1,19 +1,26 @@
+import type { Triangles, Vector } from '../types';
+import type { BoreHole } from './linerKeys';
 // The horizontal plates capture the wall fingers at right angles for every
 // sector angle. All fabrication cuts are perpendicular to the sheet.
-import { boredFace } from './linerKeys.js';
-import { boundary, flip } from './moldMesh.js';
-import { sheet } from './sheets.js';
+import { boredFace } from './linerKeys';
+import { boundary, flip } from './moldMesh';
+import { sheet } from './sheets';
 
-const quad = (a, b, c, d) => [
+const quad = (a: Vector, b: Vector, c: Vector, d: Vector) => [
     [a, b, c],
     [a, c, d],
 ];
 
-const key = (p) => p.map((v) => Math.round(v * 1e8)).join(',');
+const key = (p: Vector) => p.map((v) => Math.round(v * 1e8)).join(',');
 
-const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+const mix = (a: Vector, b: Vector, t: number) =>
+    a.map((v, k) => v + (b[k] - v) * t);
 
-export function prismJoints(vertices, thickness, high) {
+export function prismJoints(
+    vertices: Vector[],
+    thickness: number,
+    high: number,
+) {
     const low = vertices[0][2],
         up = [0, 0, 1],
         down = [0, 0, -1];
@@ -31,7 +38,7 @@ export function prismJoints(vertices, thickness, high) {
                 ) +
             1;
 
-        const point = (t, z, d = 0) => [
+        const point = (t: number, z: number, d: number = 0) => [
             a[0] + t * dx + d * normal[0],
             a[1] + t * dy + d * normal[1],
             z,
@@ -64,13 +71,18 @@ export function prismJoints(vertices, thickness, high) {
     );
     heights[levels] = high;
 
-    function wall(i, name, dir, openTop = false) {
+    function wall(
+        i: number,
+        name: string,
+        dir: Vector,
+        openTop: boolean = false,
+    ) {
         const { normal, bands, point, length } = edges[i],
             face = [];
         const left = reaches[i] / length,
             right = reaches[(i + 1) % edges.length] / length;
         for (let j = 0; j < bands; j++) {
-            const band = (z, h) =>
+            const band = (z: number, h: number) =>
                 quad(
                     point(j / bands, z),
                     point(j / bands, h),
@@ -124,17 +136,24 @@ export function prismJoints(vertices, thickness, high) {
         return sheet(name, face, normal, thickness, dir);
     }
 
-    function plate(name, face, z, isTop, dir, holes = []) {
+    function plate(
+        name: string,
+        face: Triangles,
+        z: number,
+        isTop: boolean,
+        dir: Vector,
+        holes: Pick<BoreHole, 'center' | 'r'>[] = [],
+    ) {
         // Existing floor triangulation carries the natch bores. Split only its
         // perimeter edges so the added strips share every boundary vertex.
-        const cuts = new Map(),
+        const cuts = new Map<string, Vector[]>(),
             apron = [];
         const border = boundary(face);
         for (const { a, dx, dy, length, bands, point } of edges) {
-            const project = (p) =>
+            const project = (p: number[]) =>
                 ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (length * length);
 
-            const on = (p) =>
+            const on = (p: number[]) =>
                 Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) <
                 1e-7 * length;
 
@@ -142,7 +161,9 @@ export function prismJoints(vertices, thickness, high) {
                 t: j / bands,
                 p: point(j / bands, z),
             }));
-            const breaks = [...marks];
+            const breaks: { t: number; p: Vector; boundary?: boolean }[] = [
+                ...marks,
+            ];
             for (const [p, q] of border) {
                 if (!on(p) || !on(q)) continue;
                 const x = project(p),
@@ -166,9 +187,9 @@ export function prismJoints(vertices, thickness, high) {
             breaks.sort((a, b) => a.t - b.t);
             // Use the actual floor boundary vertices for the inner apron seam.
             // Reprojecting them can change rounding at a weld-grid boundary.
-            const ts = [];
+            const ts: { t: number; p: Vector; boundary?: boolean }[] = [];
             for (const station of breaks) {
-                const last = ts.at(-1);
+                const last = ts[ts.length - 1];
                 if (!last || station.t - last.t > 1e-9) ts.push(station);
                 else if (station.boundary) ts[ts.length - 1] = station;
             }
@@ -179,7 +200,7 @@ export function prismJoints(vertices, thickness, high) {
                     r = b.t,
                     finger = Math.floor(((l + r) * bands) / 2) % 2 === 1;
 
-                const strip = (lo, hi) =>
+                const strip = (lo: number, hi: number) =>
                     quad(
                         point(l, z, hi),
                         point(r, z, hi),
@@ -222,14 +243,14 @@ export function prismJoints(vertices, thickness, high) {
     // Reserve a strip along the first radial wall for the two dowel holes.
     const rim = vertices.map(([x, y]) => [x, y, high]);
 
-    const height = (p) =>
+    const height = (p: number[]) =>
         -(
             (p[0] - rim[0][0]) * edges[0].normal[0] +
             (p[1] - rim[0][1]) * edges[0].normal[1]
         );
 
-    const landing = [],
-        outer = [];
+    const landing: Vector[] = [],
+        outer: Vector[] = [];
     for (let i = 0; i < rim.length; i++) {
         const a = rim[i],
             b = rim[(i + 1) % rim.length],
@@ -244,7 +265,7 @@ export function prismJoints(vertices, thickness, high) {
         }
     }
 
-    function frame(name, dir, holes) {
+    function frame(name: string, dir: Vector, holes: BoreHole[]) {
         const face = boredFace(landing, holes);
         if (outer.length < 3)
             throw Error('The prism is too narrow for an open dowel frame.');
@@ -268,7 +289,11 @@ export function prismJoints(vertices, thickness, high) {
         wall,
         frame,
         landing,
-        floor: (name, face, dir, holes) =>
-            plate(name, face, low, false, dir, holes),
+        floor: (
+            name: string,
+            face: Triangles,
+            dir: Vector,
+            holes: Pick<BoreHole, 'center' | 'r'>[] = [],
+        ) => plate(name, face, low, false, dir, holes),
     };
 }

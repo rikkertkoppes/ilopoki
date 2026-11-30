@@ -1,5 +1,8 @@
-import { fabricationMesh } from './sheets.js';
-import { binarySTL } from './stl.js';
+import type { FabricationPart, MoldKit } from '../types';
+import { fabricationMesh } from './sheets';
+import { binarySTL } from './stl';
+
+export type ZipEntry = [string, Uint8Array<ArrayBuffer>];
 
 const encoder = new TextEncoder();
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -7,14 +10,14 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
     return n >>> 0;
 });
 
-function checksum(bytes) {
+function checksum(bytes: Uint8Array<ArrayBuffer>) {
     let crc = 0xffffffff;
     for (const b of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ b) & 255];
     return (crc ^ 0xffffffff) >>> 0;
 }
 
 // Store each independently printable STL as one entry in a standard ZIP.
-export function zip(files) {
+export function zip(files: ZipEntry[]): Blob {
     const chunks = [],
         directory = [];
     let offset = 0,
@@ -59,7 +62,7 @@ export function zip(files) {
     });
 }
 
-export function moldFiles(kit, forms) {
+export function moldFiles(kit: MoldKit, forms: boolean): ZipEntry[] {
     const list = forms ? kit.forms : kit.parts;
     const guide = [
         'ilo poki · SLIP CASTING  |  All dimensions in millimetres',
@@ -99,14 +102,20 @@ export function moldFiles(kit, forms) {
         ['assembly.txt', encoder.encode(guide)],
         ...list
             .filter((p) => p.svg)
-            .map((p) => [p.name + '.svg', encoder.encode(p.svg)]),
-        ...list.map((p) => [
-            p.name + '.stl',
-            new Uint8Array(binarySTL([fabricationMesh(p)])),
-        ]),
+            .map<ZipEntry>((p) => [p.name + '.svg', encoder.encode(p.svg)]),
+        ...list.map<ZipEntry>((p) => [p.name + '.stl', stlBytes(p)]),
     ];
 }
 
-export function moldZip(kit, forms) {
+function stlBytes(part: FabricationPart) {
+    const buffer = binarySTL([fabricationMesh(part)]);
+    if (!buffer)
+        throw new Error(
+            `Fabrication part "${part.name}" contains no printable triangles.`,
+        );
+    return new Uint8Array(buffer);
+}
+
+export function moldZip(kit: MoldKit, forms: boolean): Blob {
     return zip(moldFiles(kit, forms));
 }

@@ -1,24 +1,25 @@
+import type { Rows, Triangles, Vector } from '../types';
 // Boundary vertices shared by adjacent patches must survive planar simplification.
-import { cross, dot, sub } from './ceramic.js';
-import { refinePatch } from './meshQuality.js';
-import { reservoirShoulder } from './reservoirShoulder.js';
+import { cross, dot, sub } from './ceramic';
+import { refinePatch } from './meshQuality';
+import { reservoirShoulder } from './reservoirShoulder';
 
-const key = (p) => p.map((v) => Math.round(v * 1e8)).join(',');
+const key = (p: Vector) => p.map((v) => Math.round(v * 1e8)).join(',');
 
-export const flip = (faces) => faces.map(([a, b, c]) => [c, b, a]);
+export const flip = (faces: Triangles) => faces.map(([a, b, c]) => [c, b, a]);
 
-export function mapped(faces, fn) {
-    const cache = new Map();
+export function mapped(faces: Triangles, fn: (point: Vector) => Vector) {
+    const cache = new Map<Vector, Vector>();
     return faces.map((tri) =>
         tri.map((p) => {
             if (!cache.has(p)) cache.set(p, fn(p));
-            return cache.get(p);
+            return cache.get(p)!;
         }),
     );
 }
 
-export function boundary(faces) {
-    const edges = new Map();
+export function boundary(faces: Triangles) {
+    const edges = new Map<string, [Vector, Vector]>();
     for (const tri of faces)
         for (let i = 0; i < 3; i++) {
             const a = tri[i],
@@ -33,11 +34,23 @@ export function boundary(faces) {
     return [...edges.values()];
 }
 
-export function slab(front, fn, record) {
-    const cache = new Map(),
-        to = (p) => {
+export function slab(
+    front: Triangles,
+    fn: (point: Vector) => Vector,
+    record?:
+        | ((
+              a: Vector,
+              b: Vector,
+              backA: Vector,
+              backB: Vector,
+              faces: Triangles,
+          ) => void)
+        | undefined,
+) {
+    const cache = new Map<Vector, Vector>(),
+        to = (p: Vector) => {
             if (!cache.has(p)) cache.set(p, fn(p));
-            return cache.get(p);
+            return cache.get(p)!;
         };
 
     const out = [...front, ...flip(mapped(front, to))];
@@ -48,7 +61,7 @@ export function slab(front, fn, record) {
     return out;
 }
 
-export function planar(loop, normal) {
+export function planar(loop: Vector[], normal: Vector) {
     const axis = normal
         .map(Math.abs)
         .indexOf(Math.max(...normal.map(Math.abs)));
@@ -56,7 +69,7 @@ export function planar(loop, normal) {
         y = (axis + 2) % 3,
         sign = Math.sign(normal[axis]);
 
-    const turn = (a, b, c) =>
+    const turn = (a: number[], b: number[], c: number[]) =>
         sign * ((b[x] - a[x]) * (c[y] - a[y]) - (b[y] - a[y]) * (c[x] - a[x]));
 
     const area = loop.reduce(
@@ -65,8 +78,8 @@ export function planar(loop, normal) {
     );
     if (area < 0) loop = loop.slice().reverse();
     const corners = [],
-        chains = new Map(),
-        triangles = [];
+        chains = new Map<Vector, { end: Vector; extra: Vector[] }>(),
+        triangles: Triangles = [];
     for (let i = 0; i < loop.length; i++) {
         const a = loop[(i + loop.length - 1) % loop.length],
             b = loop[i],
@@ -87,7 +100,7 @@ export function planar(loop, normal) {
     }
     const verts = corners.map((i) => loop[i]);
 
-    function triangle(a, b, c) {
+    function triangle(a: Vector, b: Vector, c: Vector) {
         const ring = [a, b, c],
             perimeter = [];
         for (let i = 0; i < 3; i++) {
@@ -136,28 +149,35 @@ export function planar(loop, normal) {
         }
         if (!clipped) throw Error('Could not triangulate a flat mold panel.');
     }
-    if (verts.length === 3) triangle(...verts);
+    if (verts.length === 3) triangle(verts[0], verts[1], verts[2]);
     return refinePatch(triangles);
 }
 
-export function clipVase(rows, cx, cy, start, step, high) {
+export function clipVase(
+    rows: Rows,
+    cx: number,
+    cy: number,
+    start: number,
+    step: number,
+    high: number,
+) {
     const planes = [
         [-Math.sin(start), Math.cos(start)],
         [Math.sin(start + step), -Math.cos(start + step)],
     ];
-    const faces = [],
-        sourceFaces = [],
-        vertices = new Map(),
+    const faces: Triangles = [],
+        sourceFaces: number[] = [],
+        vertices = new Map<string, Vector>(),
         eps = 1e-8;
     let sourceIndex = -1;
 
-    function weld(p) {
+    function weld(p: Vector) {
         const k = key(p);
         if (!vertices.has(k)) vertices.set(k, p);
-        return vertices.get(k);
+        return vertices.get(k)!;
     }
 
-    function cut(tri) {
+    function cut(tri: Vector[]) {
         sourceIndex++;
         let poly = tri;
         for (const [x, y] of planes) {
@@ -191,7 +211,10 @@ export function clipVase(rows, cx, cy, start, step, high) {
         }
     }
 
-    const rings = [...rows, rows.at(-1).map(([x, y]) => [x, y, high])];
+    const rings = [
+        ...rows,
+        rows[rows.length - 1].map(([x, y]) => [x, y, high]),
+    ];
     for (let j = 1; j < rings.length; j++)
         for (let i = 0; i < rings[j].length; i++) {
             const k = (i + 1) % rings[j].length,
@@ -209,13 +232,14 @@ export function clipVase(rows, cx, cy, start, step, high) {
         collarPoints = new Set(faces.slice(bodyEnd).flat());
     const lipPoints = body.flat().filter((p) => collarPoints.has(p));
     const border = boundary(faces),
-        foot = [],
-        rim = [],
-        left = [],
-        right = [];
+        foot: Vector[] = [],
+        rim: Vector[] = [],
+        left: Vector[] = [],
+        right: Vector[] = [];
     for (const [a, b] of border) {
         const z = rows[0][0][2],
-            sameZ = (v) => Math.abs(a[2] - v) < eps && Math.abs(b[2] - v) < eps;
+            sameZ = (v: number) =>
+                Math.abs(a[2] - v) < eps && Math.abs(b[2] - v) < eps;
 
         const list = sameZ(z)
             ? foot
@@ -236,22 +260,22 @@ export function clipVase(rows, cx, cy, start, step, high) {
         list.push(a, b);
     }
 
-    const angle = (p) => {
-        let v = Math.atan2(p[1] - cy, p[0] - cx) - start;
+    const angle = (p: number[]) => {
+        const v = Math.atan2(p[1] - cy, p[0] - cx) - start;
         return (v + Math.PI * 4 + 1e-10) % (Math.PI * 2);
     };
 
-    const ordered = (points, fn) =>
+    const ordered = (points: Vector[], fn: (point: Vector) => number) =>
         [...new Set(points)].sort((a, b) => fn(a) - fn(b));
 
-    function seam(edges) {
+    function seam(edges: Vector[]) {
         // A tilted profile can descend locally along a radial cut. Follow the
         // clipped edge chain from foot to collar, independently of vertex height.
-        const neighbors = new Map();
+        const neighbors = new Map<Vector, Vector[]>();
 
-        function link(a, b) {
+        function link(a: Vector, b: Vector) {
             if (!neighbors.has(a)) neighbors.set(a, []);
-            neighbors.get(a).push(b);
+            neighbors.get(a)!.push(b);
         }
 
         for (let i = 0; i < edges.length; i += 2) {
@@ -259,18 +283,20 @@ export function clipVase(rows, cx, cy, start, step, high) {
             link(edges[i + 1], edges[i]);
         }
         const ends = [...neighbors.keys()].filter(
-            (p) => neighbors.get(p).length === 1,
+            (p) => neighbors.get(p)!.length === 1,
         );
         if (ends.length !== 2)
             throw Error(
                 'A radial cut has multiple contours. Try a different piece count.',
             );
         const chain = [];
-        let prev = null,
+        let prev: Vector | null = null,
             p = ends.find((v) => Math.abs(v[2] - rows[0][0][2]) < eps);
         while (p && chain.length <= neighbors.size) {
             chain.push(p);
-            const next = neighbors.get(p).find((v) => v !== prev);
+            const next: Vector | undefined = neighbors
+                .get(p)!
+                .find((v) => v !== prev);
             prev = p;
             p = next;
         }
@@ -309,6 +335,12 @@ export function clipVase(rows, cx, cy, start, step, high) {
         rim: mouth,
         bodySides: sides,
         left: [...sides[0], shoulder[0], mouth[0]],
-        right: [...sides[1], shoulder.at(-1), mouth.at(-1)],
+        right: [
+            ...sides[1],
+            shoulder[shoulder.length - 1],
+            mouth[mouth.length - 1],
+        ],
     };
 }
+
+export type VaseCut = NonNullable<ReturnType<typeof clipVase>>;
