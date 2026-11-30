@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Studio } from '@/hooks/useStudio';
 
@@ -8,8 +8,23 @@ import { Icon } from '../Icon/Icon';
 import styles from './Toolbar.module.css';
 
 export function Toolbar({ studio }: { studio: Studio }) {
+    const wrapper = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const [menu, setMenu] = useState(false);
+    useEffect(() => {
+        if (!menu) return;
+        function outside(event: PointerEvent) {
+            if (
+                event.target instanceof Node &&
+                !wrapper.current?.contains(event.target)
+            )
+                setMenu(false);
+        }
+        document.addEventListener('pointerdown', outside);
+        return () => document.removeEventListener('pointerdown', outside);
+    }, [menu]);
+
     return (
         <header className={styles.header}>
             <div className={styles.brand}>
@@ -45,16 +60,49 @@ export function Toolbar({ studio }: { studio: Studio }) {
                     <Icon name="redo" />
                 </Button>
                 <div
+                    ref={wrapper}
                     className={styles.menuWrap}
                     onBlur={(event) => {
                         if (!event.currentTarget.contains(event.relatedTarget))
                             setMenu(false);
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === 'Escape') setMenu(false);
+                        if (event.key === 'Escape') {
+                            setMenu(false);
+                            trigger.current?.focus();
+                        }
+                        if (
+                            event.key === 'ArrowDown' ||
+                            event.key === 'ArrowUp'
+                        ) {
+                            event.preventDefault();
+                            setMenu(true);
+                            const direction =
+                                event.key === 'ArrowDown' ? 1 : -1;
+                            requestAnimationFrame(() => {
+                                const buttons = Array.from(
+                                    wrapper.current?.querySelectorAll<HTMLButtonElement>(
+                                        '#projectMenu button',
+                                    ) ?? [],
+                                );
+                                const index = buttons.findIndex(
+                                    (button) =>
+                                        button === document.activeElement,
+                                );
+                                buttons[
+                                    index < 0
+                                        ? direction === 1
+                                            ? 0
+                                            : buttons.length - 1
+                                        : (index + direction + buttons.length) %
+                                          buttons.length
+                                ]?.focus();
+                            });
+                        }
                     }}
                 >
                     <Button
+                        ref={trigger}
                         aria-label="Project actions"
                         aria-expanded={menu}
                         aria-controls="projectMenu"
@@ -83,6 +131,17 @@ export function Toolbar({ studio }: { studio: Studio }) {
                                         setMenu(false);
                                     }}
                                 >
+                                    <Icon
+                                        name={
+                                            label === 'New project'
+                                                ? 'newProject'
+                                                : label === 'Open project'
+                                                  ? 'openProject'
+                                                  : label === 'Save project'
+                                                    ? 'project'
+                                                    : 'export'
+                                        }
+                                    />
                                     {label}
                                 </Button>
                             ))}

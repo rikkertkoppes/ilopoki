@@ -172,11 +172,17 @@
 .content > label + .line {
     margin-top: 6px;
 }
-.content > button {
+.content > .chooseArgument {
     border: 1px dashed #9ca494;
     color: #5b685b;
     font-size: 12px;
     padding: 7px 12px;
     margin: 4px 0;
     width: 100%;
+}
+
+.referenceNote {
+    color: #73786d;
+    font-size: 12px;
+    line-height: 1.6;
 }

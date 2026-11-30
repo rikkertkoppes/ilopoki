@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import styles from './Button.module.css';
 
@@ -6,13 +6,13 @@ export function Button({
     className = '',
     variant = 'plain',
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentPropsWithRef<'button'> & {
     variant?: 'plain' | 'primary';
 }) {
     return (
         <button
             type="button"
-            className={`${styles.button} ${styles[variant]} ${className}`}
+            className={`${styles.button} ${styles[variant] ?? ''} ${className}`}
             {...props}
         />
     );

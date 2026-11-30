@@ -198,6 +198,8 @@ export function useStudio() {
 
     function command(command: Command) {
         dispatch({ type: 'command', command });
+        if (command.type === 'add' && command.kind in referenceInfo)
+            requestFit((value) => value + 1);
     }
 
     async function attempt(action: () => void | Promise<void>) {

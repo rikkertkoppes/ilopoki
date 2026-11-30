@@ -6,6 +6,7 @@ import {
     type Studio,
     nodeKind,
     nodeName,
+    referenceInfo,
     takesArguments,
 } from '@/hooks/useStudio';
 
@@ -169,11 +170,21 @@ function NodeParameters({
                                   )
                         }
                     >
+                        <Icon name="export" />
                         {node.part ? 'Download STL' : 'Download STLs (ZIP)'}
                     </Button>
                 </>
             ) : (
                 <>
+                    {node.type in referenceInfo && (
+                        <p className={styles.referenceNote}>
+                            {
+                                referenceInfo[
+                                    node.type as keyof typeof referenceInfo
+                                ].description
+                            }
+                        </p>
+                    )}
                     {node.type === 'clone' && (
                         <label className={styles.line}>
                             Reference object
@@ -378,7 +389,10 @@ function NodeParameters({
                         (node.type !== 'polar' || !node.children.length) &&
                         (!['lathe', 'union'].includes(node.type) ||
                             node.children.length < 2) && (
-                            <Button onClick={() => setChoosing(true)}>
+                            <Button
+                                className={styles.chooseArgument}
+                                onClick={() => setChoosing(true)}
+                            >
                                 ＋ Add argument
                             </Button>
                         )}

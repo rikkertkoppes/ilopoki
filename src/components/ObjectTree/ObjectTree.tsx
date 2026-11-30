@@ -301,7 +301,10 @@ export function ObjectTree({
                     <Button
                         id="addMore"
                         aria-label="Add object"
-                        onClick={onAdd}
+                        onClick={() => {
+                            setMulti(false);
+                            onAdd();
+                        }}
                     >
                         <Icon name="sum" />
                     </Button>

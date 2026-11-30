@@ -69,7 +69,10 @@ export function Dialog({
         }
 
         function escape(event: KeyboardEvent) {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') {
+                onClose();
+                if (palette) document.getElementById('addMore')?.focus();
+            }
         }
 
         document.addEventListener('pointerdown', outside);
