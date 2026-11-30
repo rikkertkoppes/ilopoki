@@ -50,7 +50,9 @@ export function LandingPage() {
                 >
                     <div>
                         <p className={styles.eyebrow}>Get started</p>
-                        <h2 id="start-title">Two ways to find your form.</h2>
+                        <h2 id="start-title">
+                            From first curve to casting mold.
+                        </h2>
                     </div>
                     <div>
                         <p>
@@ -62,6 +64,8 @@ export function LandingPage() {
                         <div className={styles.links}>
                             <a href="#loft">01 · Loft through profiles ↓</a>
                             <a href="#lathe">02 · Shape with a lathe ↓</a>
+                            <a href="#molds">03 · Make the mold ↓</a>
+                            <a href="#forms">04 · Prepare the forms ↓</a>
                         </div>
                     </div>
                 </section>
@@ -111,6 +115,52 @@ export function LandingPage() {
                         },
                     ]}
                 />
+                <WorkflowGuide
+                    id="molds"
+                    number="03"
+                    title="Make the plaster mold"
+                    description="Turn your vase exterior into separate plaster pieces for slip casting. Start with the loft vase above: it gives you a straightforward shape to inspect before trying more complex surfaces."
+                    screenshot="/screenshots/moldFlow.png"
+                    alt="Exploded plaster mold around the loft vase, with two side pieces and a separate base shown in the object tree."
+                    caption="The example uses Automatic radial pieces and a 20 mm gypsum wall. Hide Printable forms to inspect the plaster pieces on their own."
+                    steps={[
+                        {
+                            title: 'Choose the vase exterior',
+                            text: 'Open + → Slip casting molds… and choose Loft 01 under Vase exterior. Check this dropdown even if you already selected a surface in the tree. Leave Radial pieces on Automatic, or choose a count from 2 to 12.',
+                        },
+                        {
+                            title: 'Set the construction dimensions',
+                            text: 'For this example, use Gypsum wall 20 mm, Form sheet thickness 3 mm, and Retainer hole diameter 13.5 mm. Click Generate mold. The app creates Plaster mold and Printable forms assemblies together.',
+                        },
+                        {
+                            title: 'Inspect the split',
+                            text: 'Select Plaster mold and move Explode to see how the pieces separate. Expand the assembly to inspect individual sides and the base; use the eye buttons to hide other objects and Fit model to frame the result. If you change the vase geometry, generate the mold again.',
+                        },
+                    ]}
+                />
+                <WorkflowGuide
+                    id="forms"
+                    number="04"
+                    title="Prepare the casting forms"
+                    description="The forms are the tooling used to cast the plaster mold pieces. They combine shaped liners with floors, walls, and alignment parts; the plaster mold then defines the vessel you slip-cast."
+                    screenshot="/screenshots/formFlow.png"
+                    alt="Blue casting form components around the vase, with liners, floors, outer walls, and a 15 percent explode setting."
+                    caption="Printable forms with the plaster hidden and Explode at 15%. The expanded tree lets you inspect each liner and sheet component."
+                    steps={[
+                        {
+                            title: 'Explore the assembly',
+                            text: 'Hide Plaster mold with its eye button and select Printable forms. Start with Explode at 0% to see the assembled tooling, then increase it to see the separate parts. Expand the tree to select a liner, floor, wall, or alignment part.',
+                        },
+                        {
+                            title: 'Export your parts',
+                            text: 'Use Download STLs (ZIP) on an assembly, or Download STL on an individual component. Project menu → Export project creates a complete bundle with the project JSON plus object/, molds/, and forms/ folders. Sheet parts also include millimeter SVG cutting profiles.',
+                        },
+                        {
+                            title: 'Make the plaster pieces',
+                            text: 'Print the shaped parts and prepare the sheet components for your chosen material and thickness. Check their fit, assemble and seal each casting form, then cast the plaster pieces. Once set, remove the form parts and prepare the plaster mold for slip casting. The preview helps inspect the design; check physical fit and release directions before fabrication.',
+                        },
+                    ]}
+                />
                 <section
                     className={styles.finish}
                     aria-labelledby="finish-title"
@@ -130,6 +180,20 @@ export function LandingPage() {
                     <Link href="/app" className={styles.button}>
                         Open the studio ↗
                     </Link>
+                </section>
+                <section className={styles.name} aria-labelledby="name-title">
+                    <p className={styles.eyebrow}>Behind the name</p>
+                    <h2 id="name-title">Why “ilo poki”?</h2>
+                    <p>
+                        The name comes from Toki Pona: <em>ilo</em> means a tool
+                        or device, and <em>poki</em> means a container or
+                        vessel. Here, we read the name as “a tool for vessels” —
+                        a small place to turn simple shapes into something that
+                        can hold something else.
+                    </p>
+                    <a href="https://jan-ne.github.io/tp/dictionary">
+                        Explore the Toki Pona word meanings ↗
+                    </a>
                 </section>
             </main>
             <footer className={styles.footer}>

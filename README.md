@@ -124,3 +124,5 @@ The page credits AI generation, states that the app is free to use, and links to
 ### Preview on a phone
 
 Connect the phone to the same network as the development machine. Add its LAN hostnames or IP addresses to the ignored `.env.local` file, for example `DEV_ALLOWED_ORIGINS=192.168.2.40,192.168.2.5`, and restart `npm run dev`. Open `http://<machine-ip>:3000/app` on the phone. Use hostnames only in this setting, without protocols or ports; update it if DHCP changes the address. Next.js checks the origin of development assets: without this allowlist the HTML can load while JavaScript receives HTTP 403, leaving an empty, inactive editor. This setting only affects the development server.
+
+The getting-started page also covers plaster mold generation and casting forms, with separate screenshots of the generated assemblies and instructions for visibility, explode controls, and exports. Its final section explains the Toki Pona words `ilo` (tool) and `poki` (container/vessel), interpreting the app name as “a tool for vessels”; the word meanings link to the published dictionary.

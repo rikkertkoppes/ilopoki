@@ -170,3 +170,23 @@
         padding: 13px 17px;
     }
 }
+
+.name {
+    border-top: 1px solid var(--line);
+    padding: 44px 0 64px;
+}
+.name h2 {
+    font:
+        34px/1.2 Georgia,
+        serif;
+    letter-spacing: -0.8px;
+    margin: 18px 0;
+}
+.name p:not(.eyebrow) {
+    max-width: 720px;
+    color: #59615a;
+    line-height: 1.8;
+}
+.name a {
+    font-size: 13px;
+}
