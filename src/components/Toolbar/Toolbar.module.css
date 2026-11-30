@@ -60,7 +60,8 @@
     border-radius: 7px;
     box-shadow: 0 6px 18px #303a3626;
 }
-.menu button {
+.menu button,
+.about {
     display: flex;
     justify-content: flex-start;
     white-space: nowrap;
@@ -70,8 +71,24 @@
     padding: 0 9px;
     border-radius: 4px;
 }
-.menu button:is(:hover, :active, :focus-visible) {
+.menu button:is(:hover, :active, :focus-visible),
+.about:is(:hover, :active, :focus-visible) {
     background: #edf0e7;
+}
+.about {
+    align-items: center;
+    color: inherit;
+    text-decoration: none;
+}
+.separator {
+    margin: 4px 9px;
+}
+.version {
+    margin: 4px 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 300;
+    text-align: center;
 }
 @media (max-width: 720px) {
     .header {
@@ -93,7 +110,8 @@
     .menuWrap > button {
         min-width: 28px;
     }
-    .menu button {
+    .menu button,
+    .about {
         height: 44px;
     }
 }

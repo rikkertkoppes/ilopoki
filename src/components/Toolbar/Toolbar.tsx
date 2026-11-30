@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Studio } from '@/hooks/useStudio';
 
+import { version } from '../../../package.json';
 import { Button } from '../Button/Button';
 import { Icon } from '../Icon/Icon';
 
@@ -81,9 +83,10 @@ export function Toolbar({ studio }: { studio: Studio }) {
                                 event.key === 'ArrowDown' ? 1 : -1;
                             requestAnimationFrame(() => {
                                 const buttons = Array.from(
-                                    wrapper.current?.querySelectorAll<HTMLButtonElement>(
-                                        '#projectMenu button',
-                                    ) ?? [],
+                                    wrapper.current?.querySelectorAll<
+                                        HTMLButtonElement | HTMLAnchorElement
+                                    >('#projectMenu button, #projectMenu a') ??
+                                        [],
                                 );
                                 const index = buttons.findIndex(
                                     (button) =>
@@ -145,6 +148,15 @@ export function Toolbar({ studio }: { studio: Studio }) {
                                     {label}
                                 </Button>
                             ))}
+                            <hr className={styles.separator} />
+                            <Link
+                                href="/"
+                                className={styles.about}
+                                onClick={() => setMenu(false)}
+                            >
+                                About
+                            </Link>
+                            <p className={styles.version}>v{version}</p>
                         </div>
                     )}
                 </div>
