@@ -1,0 +1,87 @@
+{
+    "format": "forma-project",
+    "version": 1,
+    "units": "mm",
+    "roots": [
+        {
+            "id": 20,
+            "type": "loft",
+            "t": [0, 0, 0],
+            "r": [0, 0, 0],
+            "children": [
+                {
+                    "id": 17,
+                    "type": "circle",
+                    "t": [0, 0, 0],
+                    "r": [25, 0, 0],
+                    "children": [],
+                    "radius": 16,
+                    "number": 1
+                },
+                {
+                    "id": 21,
+                    "type": "ellipse",
+                    "t": [0, 0, 32],
+                    "r": [21, 0, 0],
+                    "children": [],
+                    "radius": 30,
+                    "radiusX": 60,
+                    "radiusY": 27,
+                    "number": 2
+                },
+                {
+                    "id": 18,
+                    "type": "ellipse",
+                    "t": [0, 0, 65],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 30,
+                    "radiusX": 72,
+                    "radiusY": 22,
+                    "number": 1
+                },
+                {
+                    "id": 22,
+                    "type": "ellipse",
+                    "t": [0, 0, 82],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 30,
+                    "radiusX": 71,
+                    "radiusY": 14,
+                    "number": 3
+                }
+            ],
+            "radius": 30,
+            "number": 1,
+            "closeBottom": true
+        }
+    ],
+    "selection": [],
+    "mold": {
+        "sourceId": 20,
+        "wall": 20,
+        "tool": 3,
+        "count": 2,
+        "clearance": 0.15,
+        "holeDiameter": 13.5,
+        "generated": false
+    },
+    "references": [],
+    "shownProfiles": [12],
+    "hidden": [],
+    "formLayout": 2,
+    "spreads": {
+        "plaster": 200,
+        "forms": 24
+    },
+    "viewport": {
+        "az": -1.6272254028320337,
+        "el": 0.042220154919898195,
+        "zoom": 3.3045903982680374,
+        "pan": [0, 0],
+        "focus": [-1.4210854715202004e-14, 0, 50.61687499999999],
+        "span": 606.31125,
+        "wire": false
+    }
+}
