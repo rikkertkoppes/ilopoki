@@ -15,6 +15,17 @@ Final response should contain only:
 2. Checks/tests run and result
 3. Remaining issue or decision, if any
 
+## Code formatting
+
+- use prettier
+- use a newline between functions
+- use 4 spaces for tabs
+- organize imports:
+  - first external imports, then a newline
+  - then local @ imports, then a newline
+  - then local imports, then a newline
+  - finally css module imports
+
 ## Efficiency
 
 Minimize token and tool usage.
@@ -79,3 +90,9 @@ Minimize token and tool usage.
 - Numerical fabrication kernels are retained as readable ES modules behind typed declarations; do not weaken TypeScript checks or add `any` to bypass their boundary.
 - Add meaningful unit tests for geometry invariants, graph operations, serialization, and regressions. Run typecheck, lint, tests and production build before delivery.
 - Commit small coherent changes with descriptive messages as `Codex <codex@openai.com>`. Do not amend unrelated history or change the user's global Git identity.
+
+## Formatting
+
+- Use Prettier.
+- Use a blank line between functions.
+- Organize imports into groups separated by blank lines: external packages, local `@/` imports, relative local imports, then CSS Modules.
