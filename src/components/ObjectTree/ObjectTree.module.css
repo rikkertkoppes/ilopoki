@@ -1,0 +1,249 @@
+.panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 160px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    overflow: hidden;
+}
+.heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 17px 10px;
+    min-height: 41px;
+    border-bottom: 1px solid #dedfd6;
+}
+.heading h2 {
+    font:
+        650 10px 'SFMono-Regular',
+        Consolas,
+        'Liberation Mono',
+        monospace;
+    letter-spacing: 1.4px;
+    color: #646e69;
+    margin: 0;
+}
+.heading > div {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+}
+.heading button {
+    font-size: 10px;
+    color: #626d64;
+    padding: 4px;
+}
+.heading button:last-child {
+    width: 36px;
+    height: 36px;
+    color: #39473c;
+}
+.heading .selectMode {
+    display: none;
+}
+.multi .heading {
+    background: #e5ebdf;
+}
+.multi .heading .selectMode {
+    display: inline-flex;
+    text-decoration: underline;
+    font-weight: 650;
+}
+.list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.panel > .list {
+    overflow: auto;
+    padding: 7px 8px;
+    flex: 1;
+}
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 33px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    position: relative;
+    padding: 0 8px 0 calc(8px + var(--depth) * 20px);
+    user-select: none;
+    -webkit-user-select: none;
+}
+.row:hover {
+    background: #f1efe9;
+}
+.selected {
+    background: #f0e2d7;
+    color: #794d36;
+}
+.multi .selected {
+    background: #dce8d6;
+    color: #294d34;
+}
+.hidden .name {
+    opacity: 0.52;
+}
+.name {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: 1;
+    text-align: left;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: inherit;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.symbol {
+    color: #8f6349;
+    display: flex;
+}
+.symbol svg {
+    width: 16px;
+}
+.disclosure {
+    padding: 0;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 25px;
+    text-align: center;
+}
+.disclosure:disabled {
+    opacity: 0;
+}
+.action {
+    margin-left: auto;
+    flex: 0 0 28px;
+    padding: 4px;
+    width: 28px;
+    height: 28px;
+    color: #586459;
+}
+.action svg {
+    width: 15px;
+    height: 15px;
+}
+.inspect,
+.remove {
+    display: none;
+}
+.multi .remove {
+    display: flex;
+    flex: 0 0 40px;
+    height: 100%;
+    min-height: 32px;
+    color: #97523e;
+    margin-left: 0;
+}
+.emptySlot {
+    border: 1px dashed #9ca494;
+    background: none;
+    color: #5b685b;
+    font-size: 12px;
+    padding: 7px 12px;
+    margin: 4px 8px 4px 35px;
+    cursor: pointer;
+}
+.empty {
+    padding: 20px;
+    color: var(--muted);
+    font-size: 12px;
+}
+@media (max-width: 720px) {
+    .heading {
+        padding: 12px 15px;
+    }
+    .panel > .list {
+        overflow: visible;
+    }
+    .row {
+        height: 40px;
+        gap: 4px;
+    }
+    .inspect {
+        display: flex;
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+        margin-left: 0;
+        font:
+            24px Georgia,
+            serif;
+        color: #5c685d;
+    }
+    .multi .inspect {
+        display: none;
+    }
+}
+.guides {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.guide {
+    position: absolute;
+    width: 0;
+    left: calc(16px + var(--column) * 20px);
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid #d6d5cd;
+}
+.elbow {
+    bottom: 50%;
+}
+.stem {
+    top: calc(50% + 5px);
+}
+.junction::after,
+.elbow::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 14px;
+    border-top: 1px solid #d6d5cd;
+}
+.junction::after {
+    top: 50%;
+}
+.elbow::after {
+    top: 100%;
+}
+.row[data-drop='before'] {
+    box-shadow: inset 0 3px #638461;
+}
+.row[data-drop='after'] {
+    box-shadow: inset 0 -3px #638461;
+}
+.row[data-drop='inside'] {
+    outline: 2px solid #728769;
+    background: #e6ecdf;
+}
+@media (max-width: 720px) {
+    .heading {
+        position: sticky;
+        top: max(
+            var(--model-min),
+            calc(var(--model-full) + var(--model-start) - var(--model-scroll))
+        );
+        z-index: 2;
+        background: #fcfbf8;
+    }
+    .multi .heading {
+        background: #e5ebdf;
+    }
+    .panel {
+        overflow: clip;
+    }
+}

@@ -1,0 +1,26 @@
+.form {
+    display: block;
+}
+.form > label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    margin: 10px 0;
+}
+.form select {
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: inherit;
+    font: inherit;
+    padding: 7px;
+    background: var(--input);
+    width: 47%;
+}
+.form p {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--muted);
+    margin: 12px 0;
+}
