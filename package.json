@@ -16,7 +16,9 @@
         "lint": "eslint .",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "check": "npm run typecheck && npm run lint && npm test && npm run build"
+        "check": "npm run typecheck && npm run lint && npm test && npm run build",
+        "release": "node scripts/release.mjs",
+        "release:push": "node scripts/release.mjs --push"
     },
     "dependencies": {
         "next": "^16.4.6",
