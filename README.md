@@ -13,7 +13,41 @@ npm run dev
 
 Open <http://localhost:3000>. For a production build, run `npm run build`, then `npm start`.
 
-Import this Git repository into Vercel, choose **Next.js**, and leave the install/build/output defaults. The project root is this directory (`ilopoki` if deploying from a parent repository). No environment variables are needed. Deployment is separate from this source migration; no deployment has been created automatically.
+Import `rikkertkoppes/ilopoki` into Vercel, choose **Next.js**, and leave the install/build/output defaults. Use the repository root (`.`) as the Root Directory. No environment variables are needed. In **Project Settings → Environments → Production → Branch Tracking**, set the branch to **`production`**. Vercel deploys pushes to that branch to production; `master` and feature branches receive preview deployments. This Vercel setting must be configured in the dashboard; creating the Git branch does not configure it. See [Vercel Git deployments](https://vercel.com/docs/git).
+
+## Releases
+
+Develop and merge changes on `master`. Keep `production` as a release pointer: do not commit directly to it, merge preview branches into it, or force-push it. Each release has the same commit on `master`, `production`, and its `vX.Y.Z` tag, so the version bump stays in the development history. The GitHub default branch remains `master`.
+
+From a clean `master` checkout with dependencies installed and permission to push both branches and tags:
+
+```sh
+npm run release              # patch: 0.1.1 → 0.1.2
+npm run release -- minor     # feature release: 0.1.1 → 0.2.0
+npm run release -- major     # breaking release: 0.1.1 → 1.0.0
+```
+
+The command:
+
+1. Requires `master` and a clean working tree, including untracked files.
+2. Fetches origin and tags, then verifies that both remote branches can fast-forward to the local commit. Merge any remote changes into `master` first.
+3. Runs Prettier validation, type checking, lint, unit tests, and a production build. A failed check prevents versioning and pushing.
+4. Uses [`npm version`](https://docs.npmjs.com/cli/v11/commands/npm-version/) to update `package.json` and `package-lock.json`, create `chore(release): X.Y.Z`, and create the annotated `vX.Y.Z` tag. The commit uses the releaser's Git identity.
+5. Pushes `master`, `production`, and that specific tag in one atomic Git push, with no force push. The production branch is created on the first release. GitHub either accepts all three references or none.
+
+The script stays on `master` and updates the remote production branch without checking it out. If you have a local `production` checkout, fast-forward it from `origin/production` when needed. Routine `git push origin master` does not bump the version or release to production.
+
+Use `npm run release`, not `npm publish`: this app remains `private`, and nothing is uploaded to the npm registry. Direct `npm version` only creates a local version commit/tag; it does not deploy. Version numbers describe application releases, independently of the saved-project JSON format version.
+
+If a push fails after versioning, retain the release commit and tag and retry:
+
+```sh
+npm run release:push
+```
+
+This reruns validation and pushes the existing release without another bump. It requires the tag for the package version to point to HEAD. If someone advanced a remote branch meanwhile, integrate their work and prepare a new release; do not move or overwrite an existing release tag. If versioning itself fails, inspect `git status` and local tags before retrying; the script never resets files or deletes commits automatically.
+
+GitHub Actions also checks every push and pull request. Vercel deployments triggered by GitHub run independently of that workflow: a successful push is not proof of a successful deployment. Review Vercel's deployment status before announcing a release. For an urgent rollback, promote a previously successful deployment in Vercel; then revert the offending change on `master` and release a new patch to bring Git and production back into agreement. Do not rewind the production branch.
 
 ## Design principles
 

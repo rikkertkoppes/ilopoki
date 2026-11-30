@@ -96,3 +96,10 @@ Minimize token and tool usage.
 - Use Prettier.
 - Use a blank line between functions.
 - Organize imports into groups separated by blank lines: external packages, local `@/` imports, relative local imports, then CSS Modules.
+
+## Releases
+
+- Develop on `master`; `production` tracks tagged releases for Vercel.
+- Use `npm run release -- patch|minor|major` only when a release/push is authorized. It validates, versions, tags, and atomically pushes both branches and the release tag.
+- Use `npm run release:push` to retry an existing tagged release without bumping again.
+- Never force-push release branches, move release tags, or publish this private app to npm.
