@@ -120,3 +120,7 @@ The public introduction lives at `/`; the editor lives at `/app`. Both routes sh
 The loft guide starts with the built-in six-circle vase. The lathe guide combines a 30 mm circle with an ellipse (radii 15 and 45 mm), rotated 90° around X and translated 45 mm along X and Z, with a 30 mm reference radius. This produces a closed ring surface. Both guides include actual editor screenshots in `public/screenshots`; update these captures when the corresponding UI changes.
 
 The page credits AI generation, states that the app is free to use, and links to Rikkert’s Buy Me a Coffee page for optional support.
+
+### Preview on a phone
+
+Connect the phone to the same network as the development machine. Add its LAN hostnames or IP addresses to the ignored `.env.local` file, for example `DEV_ALLOWED_ORIGINS=192.168.2.40,192.168.2.5`, and restart `npm run dev`. Open `http://<machine-ip>:3000/app` on the phone. Use hostnames only in this setting, without protocols or ports; update it if DHCP changes the address. Next.js checks the origin of development assets: without this allowlist the HTML can load while JavaScript receives HTTP 403, leaving an empty, inactive editor. This setting only affects the development server.
