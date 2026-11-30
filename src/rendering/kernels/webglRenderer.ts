@@ -1,4 +1,38 @@
-import { shadedGeometry } from '../../engine/kernels/surfaceShading.js';
+import type { ShadedGeometry } from '../../engine/kernels/surfaceShading';
+import { shadedGeometry } from '../../engine/kernels/surfaceShading';
+import type { Rows, Triangles, Vector } from '../../engine/types';
+import type { RenderCurve, RenderMesh } from '../types';
+
+type Batch =
+    | { index: WebGLBuffer; type: number; count: number; vertices?: never }
+    | { vertices: WebGLBuffer; count: number; index?: never; type?: never };
+interface ResidentMesh {
+    vertices: WebGLBuffer;
+    faces: Batch;
+    lines: Batch | null;
+    data: ShadedGeometry;
+}
+interface Surface {
+    entry: ResidentMesh;
+    token: number;
+    selected: boolean;
+    color?: Vector;
+    glazed?: boolean;
+    offset?: Vector;
+}
+interface View {
+    W: number;
+    H: number;
+    s: number;
+    sx: number;
+    sy: number;
+    se: number;
+    ce: number;
+    pan: Vector;
+    extent: number;
+    focus: Vector;
+    wire: boolean;
+}
 
 // Camera movement only changes uniforms. Positions, normals and indices stay resident.
 const vertex = `
@@ -41,53 +75,96 @@ void main(){
   gl_FragColor=vec4(rgb,opacity);
 }`;
 
-export function createRenderer(canvas, redraw) {
-    const gl = canvas.getContext('webgl', {
+export function createRenderer(
+    canvas: HTMLCanvasElement,
+    redraw: () => void,
+): {
+    upload(
+        mesh: RenderMesh[],
+        curves: RenderCurve[],
+        selection: number[],
+    ): void;
+    draw(
+        w: number,
+        h: number,
+        dpr: number,
+        scale: number,
+        sx: number,
+        sy: number,
+        se: number,
+        ce: number,
+        focus: number[],
+        pan: number[],
+        extent: number,
+        wire: boolean,
+    ): boolean;
+    pick(x: number, y: number): number | null;
+    dispose(): void;
+} | null {
+    const context = canvas.getContext('webgl', {
         alpha: true,
         antialias: true,
         depth: true,
         stencil: false,
     });
-    if (!gl) return null;
-    let program,
-        uniforms,
-        pos,
-        norm,
-        resident = new Map(),
-        surfaces = [],
-        profiles = [],
+    if (!context) return null;
+    const gl = context;
+    let program: WebGLProgram,
+        uniforms: Record<string, WebGLUniformLocation | null>,
+        pos: number,
+        norm: number,
+        surfaces: Surface[] = [],
+        profiles: {
+            vertices: WebGLBuffer;
+            count: number;
+            token: number;
+            selected: boolean;
+        }[] = [],
         available = false;
-    let scene,
-        view,
-        mask,
-        screenProgram,
-        screenPos,
-        screenQuad,
-        screenStep,
-        uintIndices;
-    const tokens = new Map(),
-        owner = [null],
-        profileIds = new Set(),
-        geometryCache = new WeakMap();
-    let freshMask = false;
+    let scene: [RenderMesh[], RenderCurve[], number[]] | null = null,
+        view: View,
+        mask: {
+            frame: WebGLFramebuffer;
+            color: WebGLTexture;
+            depth: WebGLRenderbuffer;
+            w: number;
+            h: number;
+        } | null = null,
+        screenProgram: WebGLProgram,
+        screenPos: number,
+        screenQuad: WebGLBuffer | null,
+        screenStep: WebGLUniformLocation | null,
+        uintIndices: OES_element_index_uint | null;
+    const resident = new Map<Rows | Triangles, ResidentMesh>();
+    const tokens = new Map<number, number>(),
+        owner: (number | null)[] = [null],
+        profileIds = new Set<number>(),
+        geometryCache = new WeakMap<Rows | Triangles, ShadedGeometry>();
+    let freshMask: false | string = false;
 
-    function compileProgram(vsrc, fsrc) {
+    function compileProgram(vsrc: string, fsrc: string) {
         const output = gl.createProgram();
+        if (!output) throw new Error('Could not allocate WebGL program.');
         for (const [type, src] of [
             [gl.VERTEX_SHADER, vsrc],
             [gl.FRAGMENT_SHADER, fsrc],
-        ]) {
+        ] as const) {
             const shader = gl.createShader(type);
+            if (!shader) throw new Error('Could not allocate WebGL shader.');
             gl.shaderSource(shader, src);
             gl.compileShader(shader);
             if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-                throw Error(gl.getShaderInfoLog(shader));
+                throw Error(
+                    gl.getShaderInfoLog(shader) ?? 'Shader compilation failed.',
+                );
             gl.attachShader(output, shader);
             gl.deleteShader(shader);
         }
         gl.linkProgram(output);
         if (!gl.getProgramParameter(output, gl.LINK_STATUS))
-            throw Error(gl.getProgramInfoLog(output));
+            throw Error(
+                gl.getProgramInfoLog(output) ?? 'Program linking failed.',
+            );
         return output;
     }
 
@@ -141,23 +218,27 @@ export function createRenderer(canvas, redraw) {
         freshMask = false;
     }
 
-    function buffer(data, target = gl.ARRAY_BUFFER) {
+    function buffer(
+        data: Float32Array | Uint16Array | Uint32Array,
+        target: number = gl.ARRAY_BUFFER,
+    ) {
         const b = gl.createBuffer();
+        if (!b) throw new Error('Could not allocate WebGL buffer.');
         gl.bindBuffer(target, b);
         gl.bufferData(target, data, gl.STATIC_DRAW);
         return b;
     }
 
-    function token(id) {
+    function token(id: number) {
         if (id === undefined || id === null) return 0;
         if (!tokens.has(id)) {
             tokens.set(id, owner.length);
             owner.push(id);
         }
-        return tokens.get(id);
+        return tokens.get(id)!;
     }
 
-    function indexed(vertices, indices) {
+    function indexed(vertices: Float32Array, indices: Uint32Array) {
         if (vertices.length / 6 <= 65535 || uintIndices) {
             const narrow = vertices.length / 6 <= 65535;
             const index = buffer(
@@ -177,7 +258,7 @@ export function createRenderer(canvas, redraw) {
         return { vertices: buffer(data), count: indices.length };
     }
 
-    function upload(mesh, curves, sel) {
+    function upload(mesh: RenderMesh[], curves: RenderCurve[], sel: number[]) {
         scene = [mesh, curves, sel];
         if (!available) return;
         for (const p of profiles) gl.deleteBuffer(p.vertices);
@@ -202,6 +283,7 @@ export function createRenderer(canvas, redraw) {
         freshMask = false;
         for (const m of mesh) {
             const source = m.triangles ?? m.rows;
+            if (!source) continue;
             let entry = resident.get(source);
             if (!entry) {
                 let data = geometryCache.get(source);
@@ -217,7 +299,7 @@ export function createRenderer(canvas, redraw) {
                 };
                 resident.set(source, entry);
             }
-            const id = m.id ?? m.n?.id;
+            const id = m.id;
             surfaces.push({
                 entry,
                 token: token(id),
@@ -255,7 +337,7 @@ export function createRenderer(canvas, redraw) {
         gl.enableVertexAttribArray(norm);
     }
 
-    function identityColor(item) {
+    function identityColor(item: { token: number; selected: boolean }) {
         const id = item.token;
         gl.uniform3f(
             uniforms.color,
@@ -266,7 +348,11 @@ export function createRenderer(canvas, redraw) {
         gl.uniform1f(uniforms.opacity, item.selected ? 1 : 0.5);
     }
 
-    function primitive(mesh, batch, mode) {
+    function primitive(
+        mesh: { vertices: WebGLBuffer },
+        batch: Batch,
+        mode: number,
+    ) {
         gl.bindBuffer(gl.ARRAY_BUFFER, batch.vertices ?? mesh.vertices);
         gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 24, 0);
         gl.vertexAttribPointer(norm, 3, gl.FLOAT, false, 24, 12);
@@ -276,7 +362,7 @@ export function createRenderer(canvas, redraw) {
         } else gl.drawArrays(mode, 0, batch.count);
     }
 
-    function render(pass) {
+    function render(pass: string) {
         const idPass = pass !== 'scene';
         setupCamera();
         const { focus, wire } = view;
@@ -289,7 +375,7 @@ export function createRenderer(canvas, redraw) {
             if (pass === 'outline' && !m.selected) continue;
             gl.uniform3fv(
                 uniforms.center,
-                m.offset ? focus.map((v, k) => v - m.offset[k]) : focus,
+                m.offset ? focus.map((v, k) => v - m.offset![k]) : focus,
             );
             gl.uniform1f(uniforms.shaded, idPass || wire ? 0 : 1);
             gl.uniform1f(uniforms.glazed, m.glazed && !idPass && !wire ? 1 : 0);
@@ -360,11 +446,11 @@ export function createRenderer(canvas, redraw) {
 
     function ensureMask(purpose = 'pick') {
         if (!mask) {
-            mask = {
-                frame: gl.createFramebuffer(),
-                color: gl.createTexture(),
-                depth: gl.createRenderbuffer(),
-            };
+            const frame = gl.createFramebuffer(),
+                color = gl.createTexture(),
+                depth = gl.createRenderbuffer();
+            if (!frame || !color || !depth) return false;
+            mask = { frame, color, depth, w: 0, h: 0 };
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, mask.frame);
         const w = Math.max(1, Math.round(view.W)),
@@ -436,6 +522,7 @@ export function createRenderer(canvas, redraw) {
     }
 
     function outline() {
+        if (!mask) return;
         restoreWindow();
         gl.disable(gl.DEPTH_TEST);
         gl.useProgram(screenProgram);
@@ -452,7 +539,20 @@ export function createRenderer(canvas, redraw) {
         gl.enable(gl.DEPTH_TEST);
     }
 
-    function draw(W, H, d, s, sx, sy, se, ce, focus, pan, extent, wire) {
+    function draw(
+        W: number,
+        H: number,
+        d: number,
+        s: number,
+        sx: number,
+        sy: number,
+        se: number,
+        ce: number,
+        focus: number[],
+        pan: number[],
+        extent: number,
+        wire: boolean,
+    ) {
         if (!available) return false;
         view = { W, H, s, sx, sy, se, ce, focus, pan, extent, wire };
         freshMask = false;
@@ -469,7 +569,7 @@ export function createRenderer(canvas, redraw) {
         return true;
     }
 
-    function pick(x, y) {
+    function pick(x: number, y: number) {
         if (
             !available ||
             !view ||
@@ -477,7 +577,8 @@ export function createRenderer(canvas, redraw) {
             x >= view.W ||
             y < 0 ||
             y >= view.H ||
-            !ensureMask()
+            !ensureMask() ||
+            !mask
         )
             return null;
         const px = Math.floor((x * mask.w) / view.W),
@@ -510,7 +611,12 @@ export function createRenderer(canvas, redraw) {
                 dy = ymin + Math.floor(i / width) - py,
                 dist = dx * dx + dy * dy;
             if (!dist) center = id;
-            if (dist <= 9 && dist < nearest && profileIds.has(id)) {
+            if (
+                dist <= 9 &&
+                dist < nearest &&
+                id !== null &&
+                profileIds.has(id)
+            ) {
                 nearest = dist;
                 curve = id;
             }
@@ -525,7 +631,7 @@ export function createRenderer(canvas, redraw) {
         return null;
     }
 
-    const lost = (e) => {
+    const lost = (e: Event) => {
         e.preventDefault();
         available = false;
         redraw();

@@ -1,9 +1,9 @@
 import type { Scene, Vector, ViewState } from '@/engine';
 
 import { camera, curvePoint, surfacePoint } from './camera';
-import { canvasSelection } from './kernels/canvasSelection.js';
-import { canvasFaces } from './kernels/canvasShading.js';
-import { createRenderer } from './kernels/webglRenderer.js';
+import { canvasSelection } from './kernels/canvasSelection';
+import { canvasFaces } from './kernels/canvasShading';
+import { createRenderer } from './kernels/webglRenderer';
 import type { PickCurve, RenderCurve, RenderMesh } from './types';
 
 interface Callbacks {

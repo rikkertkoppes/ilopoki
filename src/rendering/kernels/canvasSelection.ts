@@ -1,26 +1,46 @@
+import type { Face, PickCurve } from '../types';
+
 // The canvas fallback uses the same painter order as the visible scene.
-export function canvasSelection() {
+export function canvasSelection(): {
+    render(
+        ctx: CanvasRenderingContext2D,
+        w: number,
+        h: number,
+        faces: Face[],
+        curves: PickCurve[],
+        selected: boolean,
+    ): void;
+    pick(x: number, y: number): number | null;
+} {
     const ids = document.createElement('canvas'),
         mask = document.createElement('canvas'),
         edge = document.createElement('canvas');
-    let owners = [];
+    let owners: (number | null)[] = [];
 
-    function render(ctx, w, h, faces, curves, selected) {
+    function render(
+        ctx: CanvasRenderingContext2D,
+        w: number,
+        h: number,
+        faces: Face[],
+        curves: PickCurve[],
+        selected: boolean,
+    ) {
         for (const c of [ids, mask, edge]) {
             if (c.width !== w) c.width = w;
             if (c.height !== h) c.height = h;
         }
         const pick = ids.getContext('2d', { willReadFrequently: true }),
             matte = mask.getContext('2d');
-        const indices = new Map();
+        if (!pick || !matte) return;
+        const indices = new Map<number, number>();
         owners = [null];
 
-        function color(id) {
+        function color(id: number) {
             if (!indices.has(id)) {
                 indices.set(id, owners.length);
                 owners.push(id);
             }
-            const k = indices.get(id);
+            const k = indices.get(id)!;
             return 'rgb(' + [k & 255, (k >> 8) & 255, (k >> 16) & 255] + ')';
         }
 
@@ -48,6 +68,7 @@ export function canvasSelection() {
         }
         if (!selected) return;
         const ring = edge.getContext('2d');
+        if (!ring) return;
         ring.clearRect(0, 0, w, h);
         for (const [x, y] of [
             [-2, 0],
@@ -62,9 +83,11 @@ export function canvasSelection() {
         ctx.drawImage(edge, 0, 0);
     }
 
-    function pick(x, y) {
+    function pick(x: number, y: number) {
         if (x < 0 || y < 0 || x >= ids.width || y >= ids.height) return null;
-        const [r, g, b, a] = ids.getContext('2d').getImageData(x, y, 1, 1).data;
+        const context = ids.getContext('2d');
+        if (!context) return null;
+        const [r, g, b, a] = context.getImageData(x, y, 1, 1).data;
         return (a && owners[r + 256 * g + 65536 * b]) || null;
     }
 

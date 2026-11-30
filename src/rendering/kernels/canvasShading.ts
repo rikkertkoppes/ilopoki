@@ -1,10 +1,22 @@
-import { shadedGeometry } from '../../engine/kernels/surfaceShading.js';
+import type { ShadedGeometry } from '../../engine/kernels/surfaceShading';
+import { shadedGeometry } from '../../engine/kernels/surfaceShading';
+import type { Rows, Triangles } from '../../engine/types';
+import type { Face, RenderMesh } from '../types';
 
-const cache = new WeakMap();
+const cache = new WeakMap<Rows | Triangles, ShadedGeometry>();
 
 // On devices without WebGL, interpolate the same vertex lighting in screen space.
-export function canvasFaces(ctx, item, project, sx, sy, se, ce) {
+export function canvasFaces(
+    ctx: CanvasRenderingContext2D,
+    item: RenderMesh,
+    project: (p: number[]) => number[],
+    sx: number,
+    sy: number,
+    se: number,
+    ce: number,
+): Face[] {
     const key = item.rows ?? item.triangles;
+    if (!key) return [];
     let data = cache.get(key);
     if (!data) {
         data = shadedGeometry(item.rows, item.triangles);
@@ -14,10 +26,10 @@ export function canvasFaces(ctx, item, project, sx, sy, se, ce) {
         offset = item.offset ?? [0, 0, 0],
         tint = item.color ?? [0.757, 0.478, 0.329];
     const q = [],
-        light = [],
-        shine = [];
+        light: number[] = [],
+        shine: number[] = [];
 
-    const css = (l) =>
+    const css = (l: number) =>
         'rgb(' +
         tint
             .map((c) =>
@@ -45,7 +57,7 @@ export function canvasFaces(ctx, item, project, sx, sy, se, ce) {
                 ry = 2 * ny * nz,
                 rz = 2 * nz * nz - 1;
 
-            const strip = (x, y, w, h) =>
+            const strip = (x: number, y: number, w: number, h: number) =>
                 Math.exp(-(((rx - x) * w) ** 2 + ((ry - y) * h) ** 2));
 
             shine.push(
@@ -81,7 +93,7 @@ export function canvasFaces(ctx, item, project, sx, sy, se, ce) {
         const base = area > 0 ? 0.84 : 0.48,
             scale = area > 0 ? 0.23 : 0.12;
 
-        const intensity = (k) =>
+        const intensity = (k: number) =>
             item.glazed
                 ? 0.48 + 0.49 * Math.max(0, light[k]) + shine[k]
                 : base + scale * light[k];
@@ -91,13 +103,13 @@ export function canvasFaces(ctx, item, project, sx, sy, se, ce) {
             n = intensity(c);
         const low = Math.min(l, m, n),
             high = Math.max(l, m, n);
-        let col = css(l);
+        let col: string | CanvasGradient = css(l);
         if (high - low > 0.0001) {
             const gx = ((m - l) * v - (n - l) * y) / area,
                 gy = (x * (n - l) - u * (m - l)) / area;
             const g2 = gx * gx + gy * gy;
 
-            const at = (t) => [
+            const at = (t: number): [number, number] => [
                 p[0] + (gx * (t - l)) / g2,
                 p[1] + (gy * (t - l)) / g2,
             ];
