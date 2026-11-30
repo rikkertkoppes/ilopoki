@@ -67,3 +67,15 @@ Minimize token and tool usage.
 - Reuse existing tokens, utilities, and components.
 - Do not introduce a new styling approach.
 - Avoid unrelated visual changes.
+
+## ilo poki architecture
+
+- This is a Next.js App Router application. Use strict TypeScript for application code.
+- Components live in `src/components/ComponentName/ComponentName.tsx`, with colocated `ComponentName.module.css`. Other file names use camelCase. Next.js reserved route filenames are exceptions.
+- Use CSS Modules and shared CSS custom properties; do not add Tailwind or runtime CSS libraries.
+- Components consume hooks. Hooks coordinate state and call the engine facade; neither layer implements geometry algorithms.
+- Keep geometric operations, graph edits, sampling, shell construction, unions, and fabrication in `src/engine`, independent of React, browser globals, and storage.
+- Preserve the original millimeter project format and legacy migrations. Validate imports before replacing state.
+- Numerical fabrication kernels are retained as readable ES modules behind typed declarations; do not weaken TypeScript checks or add `any` to bypass their boundary.
+- Add meaningful unit tests for geometry invariants, graph operations, serialization, and regressions. Run typecheck, lint, tests and production build before delivery.
+- Commit small coherent changes with descriptive messages as `Codex <codex@openai.com>`. Do not amend unrelated history or change the user's global Git identity.
