@@ -1,0 +1,57 @@
+:root {
+    --paper: #fcfbf8;
+    --input: #fffefa;
+    --ink: #2c3536;
+    --muted: #73786d;
+    --line: #cdcec6;
+    --accent: #794d36;
+    --hover: #e9e9e2;
+    --selected: #f0e2d7;
+}
+* {
+    box-sizing: border-box;
+}
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+body {
+    color: var(--ink);
+    background: #f8f7f3;
+    font:
+        14px 'Inter',
+        'Segoe UI',
+        Arial,
+        sans-serif;
+}
+button,
+input,
+select {
+    font: inherit;
+}
+button,
+input,
+select,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+    outline: 2px solid #53684f;
+    outline-offset: 2px;
+}
+hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+    :root {
+        --model-full: max(33.333333dvh, clamp(300px, 50dvh, 540px));
+        --model-min: 33.333333dvh;
+        --model-start: 61px;
+        --model-scroll: 0px;
+    }
+    body {
+        overflow-anchor: none;
+    }
+}
