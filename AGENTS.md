@@ -87,7 +87,7 @@ Minimize token and tool usage.
 - Components consume hooks. Hooks coordinate state and call the engine facade; neither layer implements geometry algorithms.
 - Keep geometric operations, graph edits, sampling, shell construction, unions, and fabrication in `src/engine`, independent of React, browser globals, and storage.
 - Preserve the original millimeter project format and legacy migrations. Validate imports before replacing state.
-- Numerical fabrication kernels are retained as readable ES modules behind typed declarations; do not weaken TypeScript checks or add `any` to bypass their boundary.
+- Numerical fabrication and rendering kernels use strict TypeScript with types defined alongside their implementations. Reuse shared domain types; do not add separate declaration files, weaken checks, or use `any` to bypass type safety.
 - Add meaningful unit tests for geometry invariants, graph operations, serialization, and regressions. Run typecheck, lint, tests and production build before delivery.
 - Commit small coherent changes with descriptive messages as `Codex <codex@openai.com>`. Do not amend unrelated history or change the user's global Git identity.
 

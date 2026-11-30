@@ -40,7 +40,7 @@ The visual reference is the original [ilo poki app](https://forma-vase-workshop.
 
 Components access the engine through hooks. Hooks use the public `src/engine/index.ts` facade. The engine has no React, Next.js, DOM, or storage dependencies. ESLint enforces these import boundaries. Rendering consumes finished meshes; it does not construct vase or mold geometry.
 
-The numerical fabrication kernels and GPU shader implementation were retained from the original application, reformatted, and isolated behind typed declarations. These are readable JavaScript ES modules, not bundled distribution files. Application code, parametric operations, graph commands, orchestration, and the rendering adapter are TypeScript. Retaining those algorithms preserves fabrication behavior while allowing later kernel conversions to be reviewed and tested individually.
+The numerical fabrication kernels and rendering implementation use strict TypeScript, with types defined alongside the implementations and shared mesh types in `src/engine/types.ts`. The original numerical algorithms are preserved and covered by geometry and fabrication regression tests. No separate kernel declaration files or JavaScript implementation boundaries are needed.
 
 Component names and their folders use PascalCase; other source filenames use camelCase, apart from framework/tool conventions. Prettier uses four spaces, blank lines separate functions, and imports are grouped as external packages, `@/` imports, relative imports, and CSS Modules.
 
