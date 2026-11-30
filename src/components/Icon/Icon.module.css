@@ -1,0 +1,10 @@
+.icon {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.55;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    flex-shrink: 0;
+}
