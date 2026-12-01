@@ -100,3 +100,35 @@ it('samples both endpoints of an open planar curve', () => {
     expect(scene.curves[0].points[0]).toEqual([0, 2, 0]);
     expect(scene.curves[0].points.at(-1)).toEqual([1, 2, 0]);
 });
+
+it('closes the lathe top at v = 1 without closing the bottom', () => {
+    const state = emptyProject();
+    state.roots = [
+        createNode('lathe', 1, {
+            children: [
+                createNode('circle', 2, { radius: 1 }),
+                createNode('planar', 3, {
+                    planeU: [0, 0, 100],
+                    planeV: [1, 0, 0],
+                    children: [createNode('const', 4, { value: 30 })],
+                }),
+            ],
+        }),
+    ];
+    const engine = createSceneEngine();
+    expect(
+        engine.build(state).meshes.flatMap((m) => m.triangles ?? []),
+    ).toHaveLength(0);
+    const closed = applyCommand(state, {
+        type: 'update',
+        id: 1,
+        patch: { closeTop: true },
+    });
+    const triangles = engine
+        .build(readProject(serializeProject(closed)))
+        .meshes.flatMap((m) => m.triangles ?? []);
+    expect(triangles.length).toBeGreaterThan(0);
+    expect(triangles.flat().every((p) => Math.abs(p[2] - 100) < 1e-8)).toBe(
+        true,
+    );
+});

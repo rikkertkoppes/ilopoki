@@ -229,7 +229,7 @@ function NodeParameters({
                                     }
                                 />
                             </label>
-                            {node.type === 'loft' && (
+                            {['loft', 'lathe'].includes(node.type) && (
                                 <label className={styles.line}>
                                     Close top (v = 1)
                                     <input
