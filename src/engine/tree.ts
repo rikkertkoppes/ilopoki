@@ -207,6 +207,18 @@ export function moveArgument(
     return '';
 }
 
+export function moveToRoot(
+    roots: GeometryNode[],
+    source: GeometryNode,
+    index = roots.length,
+) {
+    const path = ancestors(roots, source.id);
+    if (!path?.length) return;
+    inherit(source, path);
+    detach(roots, new Set([source.id]));
+    roots.splice(index, 0, source);
+}
+
 export function reorder(
     siblings: GeometryNode[],
     source: GeometryNode,

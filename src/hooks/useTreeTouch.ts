@@ -78,9 +78,16 @@ export function useTreeTouch(
             hover =
                 document
                     .elementFromPoint(touch.clientX, touch.clientY)
-                    ?.closest<HTMLElement>('[data-object-id]') ?? null;
+                    ?.closest<HTMLElement>(
+                        '[data-object-id], [data-root-drop]',
+                    ) ?? null;
             action = null;
             if (!hover || Number(hover.dataset.objectId) === start.id) return;
+            if (hover.hasAttribute('data-root-drop')) {
+                action = 'inside';
+                hover.dataset.drop = action;
+                return;
+            }
             const target = latest.current.studio.all.find(
                 (n) => n.id === Number(hover?.dataset.objectId),
             );
@@ -106,22 +113,27 @@ export function useTreeTouch(
                     const target = Number(hover.dataset.objectId),
                         source = start.id;
                     latest.current.studio.command(
-                        action === 'inside'
-                            ? {
-                                  type: 'attach',
-                                  source,
-                                  target,
-                                  index:
-                                      hover.dataset.argumentIndex === undefined
-                                          ? undefined
-                                          : Number(hover.dataset.argumentIndex),
-                              }
-                            : {
-                                  type: 'reorder',
-                                  source,
-                                  target,
-                                  after: action === 'after',
-                              },
+                        hover.hasAttribute('data-root-drop')
+                            ? { type: 'detach', id: source }
+                            : action === 'inside'
+                              ? {
+                                    type: 'attach',
+                                    source,
+                                    target,
+                                    index:
+                                        hover.dataset.argumentIndex ===
+                                        undefined
+                                            ? undefined
+                                            : Number(
+                                                  hover.dataset.argumentIndex,
+                                              ),
+                                }
+                              : {
+                                    type: 'reorder',
+                                    source,
+                                    target,
+                                    after: action === 'after',
+                                },
                     );
                     latest.current.setMulti(false);
                 }

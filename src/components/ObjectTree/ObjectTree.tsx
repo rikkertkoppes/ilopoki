@@ -146,6 +146,7 @@ export function ObjectTree({
                     </Button>
                     <button
                         className={styles.name}
+                        draggable={!special}
                         aria-pressed={selected}
                         title={`${nodeName(node)} · ${nodeKind(node) ?? 'Unresolved'}`}
                         data-select-object
@@ -249,20 +250,30 @@ export function ObjectTree({
                         </Button>
                     )}
                 </div>
-                {open && node.type === 'lathe' ? (
+                {open &&
+                ['lathe', 'union', 'polar', 'planar'].includes(node.type) ? (
                     <ul className={styles.list}>
-                        {['Section (u)', 'Profile (v)'].map((label, index) => {
+                        {(node.type === 'lathe'
+                            ? ['Section (u)', 'Profile (v)']
+                            : node.type === 'union'
+                              ? ['Surface', 'Surface']
+                              : ['Scalar']
+                        ).map((label, index) => {
+                            const continues =
+                                index === 0 &&
+                                ['lathe', 'union'].includes(node.type);
                             const child =
+                                node.type === 'lathe' &&
                                 node.children.length === 1
                                     ? (node.profileOnly ? 1 : 0) === index
                                         ? node.children[0]
                                         : undefined
                                     : node.children[index];
                             return child ? (
-                                branch(child, [...path, index === 0])
+                                branch(child, [...path, continues])
                             ) : (
                                 <li
-                                    key={label}
+                                    key={index}
                                     className={styles.slotRow}
                                     style={
                                         { '--depth': depth } as CSSProperties
@@ -272,7 +283,7 @@ export function ObjectTree({
                                         className={styles.guides}
                                         aria-hidden="true"
                                     >
-                                        {[...path, index === 0].map(
+                                        {[...path, continues].map(
                                             (continues, column) =>
                                                 (column === depth ||
                                                     continues) && (
@@ -339,24 +350,6 @@ export function ObjectTree({
                                 )}
                             </ul>
                         )}
-                        {open &&
-                            ((['polar', 'planar'].includes(node.type) &&
-                                !node.children.length) ||
-                                (node.type === 'union' &&
-                                    node.children.length < 2)) && (
-                                <button
-                                    className={styles.emptySlot}
-                                    onClick={() => {
-                                        studio.select(node.id);
-                                        onInspect();
-                                    }}
-                                >
-                                    <Icon name="sum" />
-                                    <span>
-                                        Empty argument · choose in parameters
-                                    </span>
-                                </button>
-                            )}
                     </>
                 )}
             </li>
@@ -408,7 +401,7 @@ export function ObjectTree({
                 ].map((node) => branch(node))}
             </ul>
             <Dialog
-                title="Choose lathe argument"
+                title="Choose argument"
                 open={!!slot}
                 onClose={() => setSlot(null)}
             >
@@ -431,11 +424,44 @@ export function ObjectTree({
                     ))}
                 {slot && !studio.candidates(slot.node).length && (
                     <p>
-                        Add a curve first. Wrap a scalar function in Planar or
-                        Polar.
+                        {slot.node.type === 'union'
+                            ? 'Add a surface first.'
+                            : ['polar', 'planar'].includes(slot.node.type)
+                              ? 'Add a scalar function first.'
+                              : 'Add a curve first. Wrap a scalar function in Planar or Polar.'}
                     </p>
                 )}
             </Dialog>
+            <button
+                className={styles.rootDrop}
+                data-root-drop
+                onDragEnter={(event) => {
+                    event.preventDefault();
+                }}
+                onDragOver={(event) => {
+                    event.preventDefault();
+                    event.currentTarget.dataset.drop = 'inside';
+                    event.dataTransfer.dropEffect = 'move';
+                }}
+                onDragLeave={(event) => {
+                    delete event.currentTarget.dataset.drop;
+                }}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    delete event.currentTarget.dataset.drop;
+                    if (dragged.current !== null)
+                        studio.command({ type: 'detach', id: dragged.current });
+                    dragged.current = null;
+                }}
+                onClick={() =>
+                    studio.command({
+                        type: 'detach',
+                        id: studio.selected.map((node) => node.id),
+                    })
+                }
+            >
+                Move to root · drop here
+            </button>
             {!studio.all.length && (
                 <p className={styles.empty}>Add a profile to begin.</p>
             )}

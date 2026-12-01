@@ -6,6 +6,7 @@ import {
     flatten,
     inputError,
     moveArgument,
+    moveToRoot,
     reorder,
     unwrap,
     wrap,
@@ -20,6 +21,7 @@ export type Command =
     | { type: 'update'; id: number; patch: NodePatch }
     | { type: 'remove'; id: number }
     | { type: 'duplicate' }
+    | { type: 'detach'; id: number | number[] }
     | { type: 'attach'; source: number; target: number; index?: number }
     | { type: 'reorder'; source: number; target: number; after: boolean }
     | { type: 'visibility'; id: number }
@@ -220,6 +222,20 @@ export function applyCommand(
             state.selection = [target.id];
             break;
         }
+        case 'detach': {
+            const ids = Array.isArray(command.id) ? command.id : [command.id];
+            const sources = ids
+                .map(find)
+                .filter(
+                    (source) =>
+                        !ancestors(state.roots, source.id)?.some((parent) =>
+                            ids.includes(parent.id),
+                        ),
+                );
+            sources.forEach((source) => moveToRoot(state.roots, source));
+            state.selection = sources.map((source) => source.id);
+            break;
+        }
         case 'reorder': {
             const source = find(command.source),
                 target = find(command.target),
@@ -229,6 +245,14 @@ export function applyCommand(
                 reorder(siblings, source, target, command.after);
             else {
                 const destination = ancestors(state.roots, target.id)?.at(-1);
+                if (!destination && state.roots.includes(target)) {
+                    moveToRoot(
+                        state.roots,
+                        source,
+                        state.roots.indexOf(target) + Number(command.after),
+                    );
+                    break;
+                }
                 if (!destination || graph.depends(source, destination))
                     throw Error('Choose compatible siblings.');
                 const error = moveArgument(

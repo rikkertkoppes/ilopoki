@@ -268,3 +268,19 @@
         overflow: clip;
     }
 }
+
+.rootDrop {
+    margin: 8px;
+    padding: 8px;
+    border: 1px dashed #9ca494;
+    border-radius: 4px;
+    background: none;
+    color: #5b685b;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.rootDrop[data-drop='inside'] {
+    outline: 2px solid #728769;
+    background: #e6ecdf;
+}
