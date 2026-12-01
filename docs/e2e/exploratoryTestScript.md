@@ -111,3 +111,19 @@ Expected: New project clears the design (a vertical ruler may remain). Undo rest
 Record PASS, FAIL, or BLOCKED per case with observed values and evidence links. Separate functional defects from usability findings and tool limitations. Include exact repro steps and severity for each finding. Mention untested paths explicitly (physical touch devices, browser variants, downloads not inspected, complex geometry, fabrication).
 
 Restore temporary viewport overrides. Leave test data only in the dedicated test origin/profile. Run repository checks as required by AGENTS.md; report them separately from browser testing. Do not fix findings within a test-only run without explicitly recording changes and retesting the affected flow.
+
+## Planar profiles and independent lathe slots
+
+1. Start a new disposable project. Add Lathe with no selection. Expect two empty slots: Section (u), Profile (v).
+2. Add Triangular, then with it selected add Planar. Expect a curve wrapping Triangular, default XY vectors `(1,0,0)` and `(0,1,0)`.
+3. Choose each of XY, YX, XZ, ZX, YZ, ZY; verify the ordered basis vectors change accordingly. Choose ZX, set vector 1 Z to 120 and Offset to 3. Expect the dropdown to show Custom after editing a vector.
+4. Drag Planar onto Lathe's Profile slot **before** filling Section. Reload and wait for saved state to restore. Expect Profile retained and Section still empty.
+5. Add Circle. Click the empty Section slot and choose Circle. Fit model. Expect an open-topped angular vase, with Circle first and Planar second in the tree. Reference: `../testRuns/2026-12-01T092955Z/triangularLathe.png`.
+6. Undo/redo attaching, and remove or move the section. Expect the remaining curve to stay in Profile. Try dropping Triangular directly: expect a curve requirement error, with the tree unchanged.
+7. On a 390 × 844 viewport, open Planar parameters. Verify all six vector coordinates and the plane selector fit and can be edited. Test long-press dragging onto empty slots on a physical touch device.
+8. Repeat the plane preset controls on Polar with a scalar radius. It should keep the existing phase and offset behavior in the chosen plane.
+
+## Regression checks after the first exploratory run
+
+- Generate a mold from the loft fixture, edit Circle 03 radius to 61, then reload. After hydration, radius remains 61, the generated assemblies remain absent, and “Design changed. Generate a new mold.” remains visible. Regeneration is explicit.
+- Open `fixtures/invalidProject.json`. Expect a short human-readable error, no schema JSON, and the current project unchanged.
