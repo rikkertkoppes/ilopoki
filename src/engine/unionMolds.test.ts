@@ -4,6 +4,7 @@ import reference from './fixtures/unionProject.json';
 import { geometryKey } from './glaze';
 import { meshSections } from './kernels/meshSections';
 import { unionTriangles } from './kernels/union';
+import { generateUnionMolds } from './kernels/unionMolds';
 import { createNode, defaultMoldSettings, emptyProject } from './nodes';
 import { readProject } from './project';
 import { createSceneEngine } from './scene';
@@ -45,8 +46,13 @@ describe('union molds', () => {
         );
     });
 
-    it('checks the supplied project against radial mold constraints', () => {
+    it('distinguishes the supplied project meshing limit from release feasibility', () => {
         const state = readProject(JSON.stringify(reference));
+        expect(() =>
+            generateUnionMolds(unionTriangles(state.roots[0])),
+        ).toThrow(
+            'Pull-direction check passes for 2 pieces with a 0° split angle',
+        );
         expect(() => meshSections(unionTriangles(state.roots[0]))).toThrow(
             'one continuous exterior',
         );

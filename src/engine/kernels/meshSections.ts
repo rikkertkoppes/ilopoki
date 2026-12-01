@@ -1,5 +1,7 @@
 import type { Rows, Triangles, Vector } from '../types';
 
+export class MoldMeshingError extends Error {}
+
 /** Sample a mesh's radial exterior without bridging gaps or disconnected sections. */
 export function meshSections(triangles: Triangles): Rows {
     if (!triangles.length) throw Error('The union has no exterior mesh.');
@@ -78,8 +80,8 @@ export function meshSections(triangles: Triangles): Rows {
                 (v, j) => !j || v - distances[j - 1] > tolerance * 10,
             );
             if (unique.length !== 1)
-                throw Error(
-                    `This union cannot use the current radial mold layout at height ${height.toFixed(2)} mm: each height must have one continuous exterior around the base center. Separate openings, detached sections, or hollow operands need a different mold layout.`,
+                throw new MoldMeshingError(
+                    `The current cavity mesher cannot represent this union at height ${height.toFixed(2)} mm: each height must have one continuous exterior around the base center. This is a mesh representation limit, not a pull-direction failure.`,
                 );
             return [
                 center[0] + dx * unique[0],

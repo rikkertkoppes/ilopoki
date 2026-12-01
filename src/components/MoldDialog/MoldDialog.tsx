@@ -102,10 +102,11 @@ export function MoldDialog({
                 />
                 <p>
                     Tilted profiles are supported around a common vertical axis.
-                    A slanted planar foot adds a printed base pattern. Unions
-                    need a single continuous exterior around the base center at
-                    each height. Radial pull directions are checked against the
-                    sampled vase surface.
+                    A slanted planar foot adds a printed base pattern. Each
+                    sector is checked against the whole model along its pull
+                    direction. Union cavity meshing currently requires one
+                    outline per height; release feasibility is checked
+                    separately.
                 </p>
                 <Button
                     variant="primary"

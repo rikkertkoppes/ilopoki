@@ -2,12 +2,12 @@ import { cloneGraph } from './clones';
 import { compile, place, signature } from './compile';
 import { geometryKey, loftMaterial } from './glaze';
 import { ceramicSkin } from './kernels/ceramic';
-import { meshSections } from './kernels/meshSections';
 import { generateMolds } from './kernels/molds';
 import { referenceMeshes } from './kernels/references';
 import { angularSamples, surfaceRows } from './kernels/sampling';
 import { formColor } from './kernels/sheets';
 import { unionTriangles } from './kernels/union';
+import { generateUnionMolds } from './kernels/unionMolds';
 import { createNode, nodeName } from './nodes';
 import { ancestors, flatten, takesArguments } from './tree';
 import type {
@@ -174,24 +174,25 @@ export function createSceneEngine() {
                 try {
                     const key = recipe.source + JSON.stringify(recipe.settings);
                     if (moldCache?.key !== key) {
-                        const rows =
-                            scene.rows.get(source.id) ??
-                            (effective.type === 'union'
-                                ? meshSections(
-                                      scene.objects
-                                          .get(source.id)
-                                          ?.flatMap(
-                                              (mesh) => mesh.triangles ?? [],
-                                          ) ?? [],
-                                  )
-                                : undefined);
-                        if (!rows)
+                        const rows = scene.rows.get(source.id);
+                        if (effective.type !== 'union' && !rows)
                             throw Error(
                                 'A mold needs a valid parametric surface.',
                             );
                         moldCache = {
                             key,
-                            kit: generateMolds(rows, recipe.settings),
+                            kit:
+                                effective.type === 'union'
+                                    ? generateUnionMolds(
+                                          scene.objects
+                                              .get(source.id)
+                                              ?.flatMap(
+                                                  (mesh) =>
+                                                      mesh.triangles ?? [],
+                                              ) ?? [],
+                                          recipe.settings,
+                                      )
+                                    : generateMolds(rows!, recipe.settings),
                         };
                     }
                     scene.kit = moldCache.kit;
