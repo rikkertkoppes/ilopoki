@@ -6,11 +6,16 @@ import type {
     Triangles,
     Vector,
 } from '../types';
-import { cross, dot, sub } from './ceramic';
+import { cross, sub } from './ceramic';
 import { boredFace, linerSockets } from './linerKeys';
 import { refinePatch } from './meshQuality';
 import { clipVase, flip, mapped, planar } from './moldMesh';
 import { prismJoints } from './prismJoints';
+import {
+    checkPullDirection,
+    sectorTriangles,
+    surfaceTriangles,
+} from './pullClearance';
 import { reservoirJoint } from './reservoir';
 import { clippedNormals, shadedGeometry } from './surfaceShading';
 
@@ -116,13 +121,14 @@ function sectionData(rows: Rows) {
 export function generateMolds(
     rows: Rows,
     settings: Partial<MoldSettings> = {},
+    releaseMesh?: Triangles,
 ): MoldKit {
     const data = sectionData(rows);
     const first = settings.count || 2,
         last = settings.count || 12;
     for (let count = first; count <= last; count++) {
         try {
-            return radialKit(data, { ...settings, count });
+            return radialKit(data, { ...settings, count }, releaseMesh);
         } catch (error) {
             if (!(error instanceof ReleaseError) || count === last) throw error;
         }
@@ -146,6 +152,7 @@ function radialKit(
         clearance = 0.15,
         holeDiameter = 13.5,
     }: Partial<MoldSettings> & { count: number },
+    releaseMesh?: Triangles,
 ) {
     if (!(wall >= 8 && tool >= 1 && clearance >= 0 && clearance <= 1))
         throw Error(
@@ -154,6 +161,10 @@ function radialKit(
     const { sections, cx, cy, low, high, footZ, slanted } = data;
     const maxR = sections.reduce((m, s) => Math.max(m, s.max), 0),
         R = Math.max(maxR, sections[sections.length - 1].max + 5) + wall;
+    const exterior = surfaceTriangles([
+        ...data.rows,
+        data.rows[data.rows.length - 1].map(([x, y]) => [x, y, high]),
+    ]);
     let pieces = 0,
         phase = 0,
         cuts;
@@ -168,10 +179,21 @@ function radialKit(
             const cut = clipVase(data.rows, cx, cy, a, step, high);
             if (
                 !cut ||
-                cut.faces.some(([p, q, r]) => {
-                    const normal = cross(sub(q, p), sub(r, p));
-                    return dot(normal, dir) < -1e-7 * Math.hypot(...normal);
-                })
+                !checkPullDirection(
+                    releaseMesh
+                        ? [
+                              ...sectorTriangles(
+                                  releaseMesh,
+                                  [cx, cy, 0],
+                                  a,
+                                  step,
+                              ),
+                              ...cut.reservoir,
+                          ]
+                        : cut.faces,
+                    releaseMesh ?? exterior,
+                    dir,
+                ).clear
             )
                 break;
             candidate.push(cut);
