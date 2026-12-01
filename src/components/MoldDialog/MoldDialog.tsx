@@ -23,8 +23,10 @@ export function MoldDialog({
     const [source, setSource] = useState<number | null>(
         studio.state.project.recipe?.sourceId ?? null,
     );
-    const sources = studio.state.project.roots.filter((node) =>
-        studio.scene.rows.has(node.id),
+    const sources = studio.state.project.roots.filter(
+        (node) =>
+            studio.scene.rows.has(node.id) ||
+            (node.type === 'union' && studio.scene.objects.has(node.id)),
     );
     const sourceId = sources.some((n) => n.id === source)
         ? source!
@@ -100,9 +102,10 @@ export function MoldDialog({
                 />
                 <p>
                     Tilted profiles are supported around a common vertical axis.
-                    A slanted planar foot adds a printed base pattern. Radial
-                    pull directions are checked against the sampled vase
-                    surface.
+                    A slanted planar foot adds a printed base pattern. Unions
+                    need a single continuous exterior around the base center at
+                    each height. Radial pull directions are checked against the
+                    sampled vase surface.
                 </p>
                 <Button
                     variant="primary"
@@ -113,7 +116,8 @@ export function MoldDialog({
                 </Button>
                 {!sources.length && (
                     <p role="status">
-                        Create a Loft or Lathe surface to generate a mold.
+                        Create a Loft, Lathe, or Union surface to generate a
+                        mold.
                     </p>
                 )}
             </form>
