@@ -261,7 +261,34 @@ export function ObjectTree({
                             return child ? (
                                 branch(child, [...path, index === 0])
                             ) : (
-                                <li key={label}>
+                                <li
+                                    key={label}
+                                    className={styles.slotRow}
+                                    style={
+                                        { '--depth': depth } as CSSProperties
+                                    }
+                                >
+                                    <span
+                                        className={styles.guides}
+                                        aria-hidden="true"
+                                    >
+                                        {[...path, index === 0].map(
+                                            (continues, column) =>
+                                                (column === depth ||
+                                                    continues) && (
+                                                    <span
+                                                        key={column}
+                                                        className={`${styles.guide} ${column === depth ? (continues ? styles.junction : styles.elbow) : ''}`}
+                                                        style={
+                                                            {
+                                                                '--column':
+                                                                    column,
+                                                            } as CSSProperties
+                                                        }
+                                                    />
+                                                ),
+                                        )}
+                                    </span>
                                     <button
                                         className={styles.emptySlot}
                                         data-object-id={node.id}
