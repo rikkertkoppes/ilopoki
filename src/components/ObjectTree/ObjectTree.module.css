@@ -148,13 +148,26 @@
     margin-left: 0;
 }
 .emptySlot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 33px;
+    border-radius: 4px;
     border: 1px dashed #9ca494;
     background: none;
     color: #5b685b;
     font-size: 12px;
     padding: 7px 12px;
-    margin: 4px 8px 4px 35px;
+    margin: 4px 0;
     cursor: pointer;
+}
+.emptySlot svg {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
 }
 .empty {
     padding: 20px;
@@ -167,6 +180,9 @@
     }
     .panel > .list {
         overflow: visible;
+    }
+    .emptySlot {
+        height: 40px;
     }
     .row {
         height: 40px;

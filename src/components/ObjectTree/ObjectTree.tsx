@@ -291,8 +291,10 @@ export function ObjectTree({
                                         }}
                                         onClick={() => setSlot({ node, index })}
                                     >
-                                        <Icon name="sum" /> {index + 1} ·{' '}
-                                        {label} · Empty
+                                        <Icon name="sum" />
+                                        <span>
+                                            {index + 1} · {label} · Empty
+                                        </span>
                                     </button>
                                 </li>
                             );
@@ -322,8 +324,10 @@ export function ObjectTree({
                                         onInspect();
                                     }}
                                 >
-                                    <Icon name="sum" /> Empty argument · choose
-                                    in parameters
+                                    <Icon name="sum" />
+                                    <span>
+                                        Empty argument · choose in parameters
+                                    </span>
                                 </button>
                             )}
                     </>
