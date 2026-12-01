@@ -14,6 +14,7 @@ import { Button } from '../Button/Button';
 import { Dialog } from '../Dialog/Dialog';
 import { Icon, type IconName } from '../Icon/Icon';
 import { NumberField } from '../NumberField/NumberField';
+import { PlaneFields } from '../PlaneFields/PlaneFields';
 
 import styles from './Parameters.module.css';
 
@@ -59,6 +60,7 @@ const fields: Partial<
         ['offset', 'Offset', 'mm'],
         ['phase', 'Phase', 'turns', 0, 1],
     ],
+    planar: [['offset', 'Offset', 'mm']],
     lathe: [['referenceRadius', 'Reference radius', 'mm', 0.001]],
     ruler: [['lengthCm', 'Length', 'cm', 0.1, 300]],
 };
@@ -370,6 +372,13 @@ function NodeParameters({
                             />
                         ),
                     )}
+                    {['polar', 'planar'].includes(node.type) && (
+                        <PlaneFields
+                            node={node}
+                            patch={patch}
+                            studio={studio}
+                        />
+                    )}
                     {node.type === 'lathe' && (
                         <p className={styles.empty}>
                             Section (u) sets circumference. Profile (v) sets
@@ -386,7 +395,8 @@ function NodeParameters({
                         </div>
                     )}
                     {takesArguments(node) &&
-                        (node.type !== 'polar' || !node.children.length) &&
+                        (!['polar', 'planar'].includes(node.type) ||
+                            !node.children.length) &&
                         (!['lathe', 'union'].includes(node.type) ||
                             node.children.length < 2) && (
                             <Button

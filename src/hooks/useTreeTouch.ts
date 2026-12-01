@@ -88,7 +88,8 @@ export function useTreeTouch(
             const rect = hover.getBoundingClientRect();
             const fraction = (touch.clientY - rect.top) / rect.height;
             action =
-                takesArguments(target) && fraction > 0.28 && fraction < 0.72
+                hover.dataset.argumentIndex !== undefined ||
+                (takesArguments(target) && fraction > 0.28 && fraction < 0.72)
                     ? 'inside'
                     : fraction < 0.5
                       ? 'before'
@@ -106,7 +107,15 @@ export function useTreeTouch(
                         source = start.id;
                     latest.current.studio.command(
                         action === 'inside'
-                            ? { type: 'attach', source, target }
+                            ? {
+                                  type: 'attach',
+                                  source,
+                                  target,
+                                  index:
+                                      hover.dataset.argumentIndex === undefined
+                                          ? undefined
+                                          : Number(hover.dataset.argumentIndex),
+                              }
                             : {
                                   type: 'reorder',
                                   source,

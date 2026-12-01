@@ -10,6 +10,7 @@ import {
 import { useTreeTouch } from '@/hooks/useTreeTouch';
 
 import { Button } from '../Button/Button';
+import { Dialog } from '../Dialog/Dialog';
 import { Icon, type IconName } from '../Icon/Icon';
 
 import styles from './ObjectTree.module.css';
@@ -24,6 +25,10 @@ export function ObjectTree({
     onInspect: () => void;
 }) {
     const [collapsed, setCollapsed] = useState(new Set<number>([-1, -2]));
+    const [slot, setSlot] = useState<{
+        node: GeometryNode;
+        index: number;
+    } | null>(null);
     const [multi, setMulti] = useState(false);
     const panel = useTreeTouch(studio, multi, setMulti);
     const dragged = useRef<number | null>(null);
@@ -244,31 +249,85 @@ export function ObjectTree({
                         </Button>
                     )}
                 </div>
-                {open && node.children.length > 0 && (
+                {open && node.type === 'lathe' ? (
                     <ul className={styles.list}>
-                        {node.children.map((child, index) =>
-                            branch(child, [
-                                ...path,
-                                index < node.children.length - 1,
-                            ]),
-                        )}
+                        {['Section (u)', 'Profile (v)'].map((label, index) => {
+                            const child =
+                                node.children.length === 1
+                                    ? (node.profileOnly ? 1 : 0) === index
+                                        ? node.children[0]
+                                        : undefined
+                                    : node.children[index];
+                            return child ? (
+                                branch(child, [...path, index === 0])
+                            ) : (
+                                <li key={label}>
+                                    <button
+                                        className={styles.emptySlot}
+                                        data-object-id={node.id}
+                                        data-argument-index={index}
+                                        onDragOver={(event) => {
+                                            event.preventDefault();
+                                            event.currentTarget.dataset.drop =
+                                                'inside';
+                                        }}
+                                        onDragLeave={(event) => {
+                                            delete event.currentTarget.dataset
+                                                .drop;
+                                        }}
+                                        onDrop={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            delete event.currentTarget.dataset
+                                                .drop;
+                                            if (dragged.current !== null)
+                                                studio.command({
+                                                    type: 'attach',
+                                                    source: dragged.current,
+                                                    target: node.id,
+                                                    index,
+                                                });
+                                            dragged.current = null;
+                                        }}
+                                        onClick={() => setSlot({ node, index })}
+                                    >
+                                        <Icon name="sum" /> {index + 1} ·{' '}
+                                        {label} · Empty
+                                    </button>
+                                </li>
+                            );
+                        })}
                     </ul>
+                ) : (
+                    <>
+                        {open && node.children.length > 0 && (
+                            <ul className={styles.list}>
+                                {node.children.map((child, index) =>
+                                    branch(child, [
+                                        ...path,
+                                        index < node.children.length - 1,
+                                    ]),
+                                )}
+                            </ul>
+                        )}
+                        {open &&
+                            ((['polar', 'planar'].includes(node.type) &&
+                                !node.children.length) ||
+                                (node.type === 'union' &&
+                                    node.children.length < 2)) && (
+                                <button
+                                    className={styles.emptySlot}
+                                    onClick={() => {
+                                        studio.select(node.id);
+                                        onInspect();
+                                    }}
+                                >
+                                    <Icon name="sum" /> Empty argument · choose
+                                    in parameters
+                                </button>
+                            )}
+                    </>
                 )}
-                {open &&
-                    ((node.type === 'polar' && !node.children.length) ||
-                        (['lathe', 'union'].includes(node.type) &&
-                            node.children.length < 2)) && (
-                        <button
-                            className={styles.emptySlot}
-                            onClick={() => {
-                                studio.select(node.id);
-                                onInspect();
-                            }}
-                        >
-                            <Icon name="sum" /> Empty argument · choose in
-                            parameters
-                        </button>
-                    )}
             </li>
         );
     }
@@ -317,6 +376,35 @@ export function ObjectTree({
                     ...studio.scene.generated,
                 ].map((node) => branch(node))}
             </ul>
+            <Dialog
+                title="Choose lathe argument"
+                open={!!slot}
+                onClose={() => setSlot(null)}
+            >
+                {slot &&
+                    studio.candidates(slot.node).map((candidate) => (
+                        <Button
+                            key={candidate.id}
+                            onClick={() => {
+                                studio.command({
+                                    type: 'attach',
+                                    source: candidate.id,
+                                    target: slot.node.id,
+                                    index: slot.index,
+                                });
+                                setSlot(null);
+                            }}
+                        >
+                            {nodeName(candidate)}
+                        </Button>
+                    ))}
+                {slot && !studio.candidates(slot.node).length && (
+                    <p>
+                        Add a curve first. Wrap a scalar function in Planar or
+                        Polar.
+                    </p>
+                )}
+            </Dialog>
             {!studio.all.length && (
                 <p className={styles.empty}>Add a profile to begin.</p>
             )}

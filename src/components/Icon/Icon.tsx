@@ -116,6 +116,7 @@ const paths = {
             <path d="M2 12c4-14 6-14 10 0s6 14 10 0" />
         </>
     ),
+    planar: <path d="M4 4v16h16M5 16l5-8 5 6 5-10" />,
     polar: (
         <>
             <circle cx="12" cy="12" r="8" />
