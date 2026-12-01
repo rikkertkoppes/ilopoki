@@ -118,11 +118,28 @@ const fileSchema = z.object({
         .extend({
             sourceId: z.number().int().nullable(),
             generated: z.boolean().optional(),
+            source: z.string().optional(),
         })
         .optional(),
 });
 
 export function readProject(text: string): ProjectState {
+    try {
+        return parseProject(text);
+    } catch (error) {
+        if (error instanceof SyntaxError)
+            throw Error(
+                'This file is not valid JSON. Choose an ilo poki project file.',
+            );
+        if (error instanceof z.ZodError)
+            throw Error(
+                'This is not a valid ilo poki project, or it uses unsupported values. Choose a saved project file.',
+            );
+        throw error;
+    }
+}
+
+function parseProject(text: string): ProjectState {
     if (text.length > 10_000_000) throw Error('Project file is too large.');
     const data = fileSchema.parse(JSON.parse(text));
     const seen = new Set<number>();
@@ -212,7 +229,7 @@ export function readProject(text: string): ProjectState {
         if (source && resolved && (data.mold.generated ?? true))
             state.recipe = {
                 sourceId: source.id,
-                source: geometryKey(resolved),
+                source: data.mold.source ?? geometryKey(resolved),
                 settings,
             };
     }
@@ -235,6 +252,7 @@ export function projectDocument(state: ProjectState) {
         mold: state.recipe
             ? {
                   sourceId: state.recipe.sourceId,
+                  source: state.recipe.source,
                   ...state.recipe.settings,
                   generated: true,
               }
