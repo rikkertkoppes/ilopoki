@@ -22,6 +22,7 @@ const functions = z.enum([
     'union',
     'lathe',
     'polar',
+    'planar',
     'sine',
     'triangular',
     'sum',
@@ -33,6 +34,9 @@ const kinds = z.union([functions, z.enum(['cube', 'ruler', 'tea'])]);
 const base = z.object({
     id: z.number().int().positive(),
     type: kinds,
+    planeU: vector.optional(),
+    planeV: vector.optional(),
+    profileOnly: z.boolean().optional(),
     t: vector,
     r: vector,
     label: z.string().max(200).optional(),
@@ -171,8 +175,9 @@ function parseProject(text: string): ProjectState {
                 Math.round(1 / (value.period ?? value.wavelength ?? 1)),
             );
         if (
-            ['polar', 'lathe', 'union'].includes(node.type) &&
-            node.children.length > (node.type === 'polar' ? 1 : 2)
+            ['polar', 'planar', 'lathe', 'union'].includes(node.type) &&
+            node.children.length >
+                (['polar', 'planar'].includes(node.type) ? 1 : 2)
         )
             throw Error('Too many function arguments.');
         return node;

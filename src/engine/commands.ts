@@ -81,6 +81,7 @@ export function applyCommand(
                     'loft',
                     'lathe',
                     'polar',
+                    'planar',
                     'sum',
                     'difference',
                     'union',
@@ -114,6 +115,14 @@ export function applyCommand(
                 throw Error(
                     'Radii and thickness must be nonnegative; reference radius must be positive.',
                 );
+            for (const vector of [node.planeU, node.planeV])
+                if (
+                    vector.length !== 3 ||
+                    vector.some((v) => !Number.isFinite(v))
+                )
+                    throw Error(
+                        'Plane vectors must have three finite coordinates.',
+                    );
             if (node.phase < 0 || node.phase > 1 || Math.abs(node.bulge) > 1)
                 throw Error('Phase must be 0–1 and bulge −1–1.');
             if (

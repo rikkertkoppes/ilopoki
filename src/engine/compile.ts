@@ -1,5 +1,5 @@
 import { type Evaluator, type Value, combine } from './operations/arithmetic';
-import { circle, ellipse, polar, polygon } from './operations/curves';
+import { circle, ellipse, planar, polar, polygon } from './operations/curves';
 import { lathe, loft } from './operations/surfaces';
 import { place } from './operations/transform';
 import { signature } from './signature';
@@ -35,14 +35,16 @@ export function compile(node: GeometryNode): Evaluator {
             return (u) => ellipse(node, u);
         case 'polygon':
             return (u) => polygon(node, u);
+        case 'planar':
         case 'polar':
             return (u) =>
-                polar(
+                (node.type === 'planar' ? planar : polar)(
                     node,
                     (t) => {
+                        if (!args[0]) throw Error('Choose a scalar argument.');
                         const value = args[0](t);
                         if (typeof value !== 'number')
-                            throw Error('Polar needs a scalar radius.');
+                            throw Error('Choose a scalar function.');
                         return value;
                     },
                     u,

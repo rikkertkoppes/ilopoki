@@ -434,7 +434,7 @@ export function createRenderer(
                           ? [0, 0.46, 0.5]
                           : [0.33, 0.4, 0.31],
                 );
-            gl.drawArrays(gl.LINE_LOOP, 0, p.count);
+            gl.drawArrays(gl.LINE_STRIP, 0, p.count);
             if (!idPass && p.selected) {
                 gl.uniform3f(uniforms.color, 1, 0.94, 0.8);
                 for (let i = 0; i < 4; i++)

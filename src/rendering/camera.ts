@@ -110,9 +110,9 @@ export function curvePoint(
 ) {
     let best: Vector | null = null,
         dist = Infinity;
-    for (let i = 0; i < pts.length; i++) {
+    for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i],
-            b = pts[(i + 1) % pts.length],
+            b = pts[i + 1],
             p = view.project(a),
             q = view.project(b),
             dx = q[0] - p[0],

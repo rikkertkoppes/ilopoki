@@ -203,10 +203,9 @@ export function createViewport(
             const picks: PickCurve[] = [];
             for (const curve of curves) {
                 const projected = curve.pts.map(project),
-                    lines = projected.map((p, i) => [
-                        p,
-                        projected[(i + 1) % projected.length],
-                    ]);
+                    lines = projected
+                        .slice(0, -1)
+                        .map((p, i) => [p, projected[i + 1]]);
                 picks.push({ id: curve.n.id, lines });
                 for (const [a, b] of lines)
                     line(

@@ -28,6 +28,13 @@ function inherit(node: GeometryNode, path: GeometryNode[]) {
     }
 }
 
+function preserveLatheSlot(parent: GeometryNode, previous: GeometryNode[]) {
+    if (parent.type !== 'lathe') return;
+    if (parent.children.length === 1 && previous.length === 2)
+        parent.profileOnly = parent.children[0] === previous[1];
+    else if (parent.children.length !== 1) delete parent.profileOnly;
+}
+
 // Keep unfinished functions in place when their arguments move.
 function detach(nodes: GeometryNode[], ids: Set<number>, nested = false) {
     for (let i = nodes.length - 1; i >= 0; i--) {
@@ -37,7 +44,9 @@ function detach(nodes: GeometryNode[], ids: Set<number>, nested = false) {
             continue;
         }
         const kind = signature(n);
+        const previous = [...n.children];
         detach(n.children, ids, true);
+        preserveLatheSlot(n, previous);
         if (!n.children.length && ['sum', 'difference'].includes(n.type))
             n.inputKind = nested ? kind : null;
     }
@@ -84,14 +93,17 @@ export function unwrap(roots: GeometryNode[], n: GeometryNode) {
         siblings = parent?.children ?? roots;
     if (
         !parent ||
-        ((parent.type !== 'polar' || n.children.length <= 1) &&
+        ((!['polar', 'planar'].includes(parent.type) ||
+            n.children.length <= 1) &&
             (!['lathe', 'union'].includes(parent.type) ||
                 parent.children.length - 1 + n.children.length <= 2) &&
             n.children.every((c) => signature(c) === signature(n)))
     ) {
         n.children.forEach((c) => inherit(c, [n]));
         const kind = parent && signature(parent);
+        const previous = [...siblings];
         siblings.splice(siblings.indexOf(n), 1, ...n.children);
+        if (parent) preserveLatheSlot(parent, previous);
         if (
             parent &&
             !siblings.length &&
@@ -107,7 +119,9 @@ export function unwrap(roots: GeometryNode[], n: GeometryNode) {
 }
 
 export const takesArguments = (n: GeometryNode) =>
-    ['polar', 'lathe', 'union', 'loft', 'sum', 'difference'].includes(n.type);
+    ['polar', 'planar', 'lathe', 'union', 'loft', 'sum', 'difference'].includes(
+        n.type,
+    );
 
 export function inputError(
     roots: GeometryNode[],
@@ -129,9 +143,9 @@ export function inputError(
               : 'Union needs a surface.';
     if (kind === 'Mesh surface')
         return 'A mesh surface can be used in another union.';
-    if (target.type === 'polar') {
-        if (target.children.length) return 'The radius slot is filled.';
-        return kind === 'Scalar' ? '' : 'Polar needs a scalar radius.';
+    if (['polar', 'planar'].includes(target.type)) {
+        if (target.children.length) return 'The scalar slot is filled.';
+        return kind === 'Scalar' ? '' : 'Choose a scalar function.';
     }
     if (target.type === 'lathe' && target.children.length >= 2)
         return 'Both lathe arguments are filled.';
@@ -155,10 +169,23 @@ export function moveArgument(
     roots: GeometryNode[],
     target: GeometryNode,
     source: GeometryNode,
-    index = target.children.length,
+    index = target.type === 'lathe' && target.profileOnly
+        ? 0
+        : target.children.length,
 ) {
     const error = inputError(roots, target, source);
     if (error) return error;
+    if (
+        target.type === 'lathe' &&
+        (index < 0 || index > 1 || !Number.isInteger(index))
+    )
+        return 'Choose a lathe argument slot.';
+    if (
+        target.type === 'lathe' &&
+        target.children.length === 1 &&
+        index === (target.profileOnly ? 1 : 0)
+    )
+        return 'This lathe slot is filled.';
     const path = ancestors(roots, source.id) ?? [],
         oldParent = path.at(-1);
     if (
@@ -169,8 +196,14 @@ export function moveArgument(
         oldParent.inputKind = path.length > 1 ? signature(oldParent) : null;
     }
     const siblings = oldParent?.children ?? roots;
+    const previous = [...siblings];
     siblings.splice(siblings.indexOf(source), 1);
+    if (oldParent) preserveLatheSlot(oldParent, previous);
     target.children.splice(index, 0, source);
+    if (target.type === 'lathe') {
+        if (target.children.length === 1) target.profileOnly = index === 1;
+        else delete target.profileOnly;
+    }
     return '';
 }
 

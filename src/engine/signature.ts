@@ -15,6 +15,7 @@ export function signature(node: GeometryNode): ShapeKind {
         case 'sine':
         case 'triangular':
             return 'Scalar';
+        case 'planar':
         case 'polar':
         case 'circle':
         case 'ellipse':
@@ -45,8 +46,11 @@ export function argumentError(type: string, args: GeometryNode[]): string {
         (args.length > 2 || kinds.some((k) => k !== 'Curve'))
     )
         return 'Select a section curve first, then a profile curve.';
-    if (type === 'polar' && (args.length !== 1 || kinds[0] !== 'Scalar'))
-        return 'Select one scalar radius function.';
+    if (
+        ['polar', 'planar'].includes(type) &&
+        (args.length !== 1 || kinds[0] !== 'Scalar')
+    )
+        return 'Select one scalar function.';
     if (
         type === 'loft' &&
         (args.length < 2 || kinds.some((k) => k !== 'Curve'))

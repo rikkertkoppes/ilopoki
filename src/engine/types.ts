@@ -10,6 +10,7 @@ export type NodeType =
     | 'ellipse'
     | 'polygon'
     | 'polar'
+    | 'planar'
     | 'loft'
     | 'lathe'
     | 'sum'
@@ -35,6 +36,10 @@ export interface GeometryNode extends Transform {
     children: GeometryNode[];
     label?: string;
     number?: number;
+    planeU: Vector;
+    planeV: Vector;
+    /** A single lathe child occupies the profile slot when true. */
+    profileOnly?: boolean;
     radius: number;
     radiusX: number;
     radiusY: number;

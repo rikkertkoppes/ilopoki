@@ -48,5 +48,21 @@ export function polar(
     const t = phased(u, n),
         a = 2 * Math.PI * t,
         r = radius(t) + n.offset;
-    return place([r * Math.cos(a), r * Math.sin(a), 0], n);
+    return inPlane(n, r * Math.cos(a), r * Math.sin(a));
+}
+
+/** Basis vectors intentionally retain their lengths, allowing scaled graphs. */
+function inPlane(n: GeometryNode, a: number, b: number): Vector {
+    return place(
+        [0, 1, 2].map((i) => a * n.planeU[i] + b * n.planeV[i]),
+        n,
+    );
+}
+
+export function planar(
+    n: GeometryNode,
+    value: (u: number) => number,
+    u: number,
+): Vector {
+    return inPlane(n, u, value(u) + n.offset);
 }

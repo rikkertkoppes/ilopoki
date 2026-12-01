@@ -32,7 +32,7 @@ export function ready(node: GeometryNode): boolean {
         return false;
     if (node.type === 'loft' && node.children.length < 2) return false;
     if (
-        node.type === 'polar' &&
+        ['polar', 'planar'].includes(node.type) &&
         signature(node.children[0] ?? node) !== 'Scalar'
     )
         return false;
@@ -114,7 +114,7 @@ export function createSceneEngine() {
                 const evaluate = compile(effective);
                 scene.curves.push({
                     id: node.id,
-                    points: angularSamples(effective).map((u) =>
+                    points: [...angularSamples(effective), 1].map((u) =>
                         parents.reduceRight(
                             (point, parent) => place(point, parent),
                             evaluate(u) as Vector,
