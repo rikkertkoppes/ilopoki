@@ -1,0 +1,37 @@
+{
+    "format": "forma-project",
+    "version": 1,
+    "units": "mm",
+    "roots": [
+        {
+            "id": 1,
+            "type": "lathe",
+            "t": [0, 0, 0],
+            "r": [0, 0, 0],
+            "children": [
+                {
+                    "id": 2,
+                    "type": "circle",
+                    "t": [0, 0, 0],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 30,
+                    "number": 1
+                },
+                {
+                    "id": 3,
+                    "type": "ellipse",
+                    "t": [45, 0, 45],
+                    "r": [90, 0, 0],
+                    "children": [],
+                    "radiusX": 15,
+                    "radiusY": 45,
+                    "number": 1
+                }
+            ],
+            "referenceRadius": 30,
+            "number": 1
+        }
+    ],
+    "selection": [1]
+}

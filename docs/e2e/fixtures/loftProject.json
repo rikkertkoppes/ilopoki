@@ -1,0 +1,71 @@
+{
+    "format": "forma-project",
+    "version": 1,
+    "units": "mm",
+    "roots": [
+        {
+            "id": 1,
+            "type": "loft",
+            "t": [0, 0, 0],
+            "r": [0, 0, 0],
+            "children": [
+                {
+                    "id": 2,
+                    "type": "circle",
+                    "t": [0, 0, 0],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 29,
+                    "number": 1
+                },
+                {
+                    "id": 3,
+                    "type": "circle",
+                    "t": [0, 0, 13],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 35,
+                    "number": 2
+                },
+                {
+                    "id": 4,
+                    "type": "circle",
+                    "t": [0, 0, 62],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 54,
+                    "number": 3
+                },
+                {
+                    "id": 5,
+                    "type": "circle",
+                    "t": [0, 0, 97],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 51,
+                    "number": 4
+                },
+                {
+                    "id": 6,
+                    "type": "circle",
+                    "t": [0, 0, 128],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 28,
+                    "number": 5
+                },
+                {
+                    "id": 7,
+                    "type": "circle",
+                    "t": [0, 0, 149],
+                    "r": [0, 0, 0],
+                    "children": [],
+                    "radius": 29,
+                    "number": 6
+                }
+            ],
+            "number": 1
+        }
+    ],
+    "selection": [4]
+}
